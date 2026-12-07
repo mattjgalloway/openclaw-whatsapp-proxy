@@ -60,6 +60,10 @@ with tempfile.TemporaryDirectory() as temp:
         denied = subprocess.run(['wacli','--store',str(store),'--read-only','send','text',
                                  '--to',chat,'--message','NEVER SEND'],capture_output=True)
         assert denied.returncode != 0 and b'read-only' in denied.stderr.lower()
+        poll_denied = subprocess.run(['wacli','--store',str(store),'--read-only','poll','vote',
+                                      '--to',chat,'--id','synthetic-poll','--option','Yes'],capture_output=True)
+        assert poll_denied.returncode != 0 and b'read-only' in poll_denied.stderr.lower()
+        assert hashes() == before
         assert not (store/'session.db').exists()
     finally:
         store.chmod(0o700)
