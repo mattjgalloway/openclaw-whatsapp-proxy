@@ -94,3 +94,40 @@ already retired before the stream existed; any history catch-up is a separately
 scoped operator read. Keep each stream's ledger separate and configure approved
 retention at account level; maintenance visits each stream ledger. Keep fixed
 fact-cache permissions explicit in trusted policy if extracting facts is desired.
+
+### Daily catchup and a fast local-time window
+
+A stream may optionally replace its always-on batching timing with:
+
+```json
+"schedule": {
+  "timezone": "Europe/London",
+  "daily_catchup": "00:00",
+  "fast_window": {
+    "start": "07:00",
+    "end": "08:30",
+    "quiet_seconds": 300,
+    "max_wait_seconds": 300
+  }
+}
+```
+
+The existing minute cron evaluates this using Python `zoneinfo`, not an LLM or
+additional cron job. Times are local HH:MM; daily_catchup must be no later than
+start, and start must precede end on the same local day. UK DST is respected.
+During the fast window, dispatch after the configured quiet time or maximum age
+of the oldest pending reference. At the end boundary, flush references received
+by that boundary. Outside the fast window, only references received by the most
+recent due daily catchup or end-of-window sweep are eligible. Newly arriving
+references wait. Large backlogs or transient failures can finish on later minute
+ticks without including post-cutoff arrivals. Retries keep their original body
+and idempotency key; previously admitted runs are not recalled.
+
+This is queue catchup, not an archive/history rescan. Overnight arrivals after
+the midnight cutoff become eligible at the morning start; daytime arrivals after
+the end boundary normally wait for midnight. There is no urgency interpretation
+before a model run, so agree that latency trade-off with the operator. The window
+applies every day, including weekends, unless the operator chooses another rule.
+Empty or not-yet-due queues never start an LLM turn. A five-minute maximum is
+subject to the minute scheduler and processing/delivery latency, not a guarantee
+that the final Telegram message arrives within exactly five minutes.

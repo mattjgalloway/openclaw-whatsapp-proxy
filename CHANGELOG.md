@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add optional timezone-aware daily catchup and fast-window schedules per receiver stream, with cutoff-safe final flushing and retry recovery.
+
 - Add configurable OpenClaw processing streams with independent batching clocks, rate limits, turns and retention ledgers; preserve existing account queues and uncertain retry keys.
 
 ## 0.4.3 — 2026-12-07

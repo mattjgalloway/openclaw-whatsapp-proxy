@@ -1,5 +1,7 @@
 """Durable, reference-only OpenClaw ingress queue; no model on empty checks."""
 from contextlib import contextmanager
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 import argparse
 import fcntl
 import hashlib
@@ -106,7 +108,7 @@ def stream_configs(cfg):
         raise ValueError('streams must be a list')
     result, names, chats = [], set(), set()
     for stream in streams:
-        if not isinstance(stream, dict) or set(stream) - {'id', 'processing_chats', 'policy_file', 'quiet_seconds', 'max_wait_seconds', 'summary_ledger_path'}:
+        if not isinstance(stream, dict) or set(stream) - {'id', 'processing_chats', 'policy_file', 'quiet_seconds', 'max_wait_seconds', 'summary_ledger_path', 'schedule'}:
             raise ValueError('invalid stream fields')
         name = stream.get('id')
         members = stream.get('processing_chats')
@@ -123,11 +125,46 @@ def stream_configs(cfg):
         policy = effective.get('policy_file')
         if not isinstance(policy,str) or not Path(policy).is_absolute() or not Path(policy).is_file():
             raise ValueError('stream requires an existing absolute trusted policy_file')
+        schedule_mode(effective, 0)  # Validate all schedules before dispatching any stream.
         names.add(name); chats.update(members); result.append(effective)
     # Global revocation must never retire another stream's references.
     for effective in result:
         effective['_all_processing_chats'] = chats
     return result
+
+def schedule_mode(cfg, now):
+    """Deterministic local-time gates. Cutoffs keep new daytime arrivals queued."""
+    schedule = cfg.get('schedule')
+    if schedule is None:
+        return None
+    if (not isinstance(schedule, dict) or set(schedule) != {'timezone','daily_catchup','fast_window'}
+            or not isinstance(schedule['timezone'], str)):
+        raise ValueError('invalid stream schedule')
+    zone = ZoneInfo(schedule['timezone'])
+    window = schedule['fast_window']
+    if not isinstance(window,dict) or set(window) != {'start','end','quiet_seconds','max_wait_seconds'}:
+        raise ValueError('invalid fast window')
+    def clock(value):
+        if not isinstance(value,str) or not re.fullmatch(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]',value):
+            raise ValueError('schedule times must be HH:MM')
+        return tuple(map(int,value.split(':')))
+    daily, start, end = (clock(x) for x in (schedule['daily_catchup'],window['start'],window['end']))
+    if not daily <= start < end:
+        raise ValueError('schedule requires catchup <= start < end on one local day')
+    quiet, maximum = window['quiet_seconds'], window['max_wait_seconds']
+    if type(quiet) is not int or type(maximum) is not int or not 0 <= quiet <= maximum <= 86400:
+        raise ValueError('invalid fast window timing')
+    local = datetime.fromtimestamp(now,zone)
+    def at(clock_time,day=0):
+        date = local.date()+timedelta(days=day)
+        return datetime(date.year,date.month,date.day,*clock_time,tzinfo=zone)
+    if at(start) <= local < at(end):
+        return {'quiet':quiet,'maximum':maximum,'cutoff':None,'mode':'fast'}
+    # Finish midnight catchup/final morning flush on subsequent ticks if >100 refs
+    # or transient failures. Never include messages newer than the due sweep.
+    daily_due = at(daily) if local >= at(daily) else at(daily,-1)
+    morning_due = at(end) if local >= at(end) else at(end,-1)
+    return {'quiet':0,'maximum':0,'cutoff':int(max(daily_due,morning_due).timestamp()),'mode':'catchup'}
 
 class Queue:
     def __init__(self, path):
@@ -208,6 +245,12 @@ class Queue:
         members = cfg.get('processing_chats') if 'id' in cfg else None
         selection = ' AND chat IN ('+','.join('?' for _ in members)+')' if members else ''
         params = tuple(members or [])
+        mode = schedule_mode(cfg,now)
+        if mode:
+            quiet, max_wait = mode['quiet'],mode['maximum']
+            if mode['cutoff'] is not None:
+                selection += ' AND received<=?'
+                params += (mode['cutoff'],)
         attempt_key = 'attempt:'+cfg['id'] if 'id' in cfg else 'attempt'
         # Cross-process worker exclusion; locks release on crash. Ingress remains concurrent.
         with self.path.with_suffix('.lock').open('a') as lock:
