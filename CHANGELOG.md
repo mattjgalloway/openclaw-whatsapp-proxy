@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.3 — 2026-12-07
+
 - Accept legacy numeric-hyphen-numeric group JIDs in chat policies, API reads and OpenClaw receiver scope/processing validation.
 
 ## 0.4.2 — 2026-12-07
