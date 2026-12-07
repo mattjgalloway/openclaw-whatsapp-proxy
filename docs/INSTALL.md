@@ -56,7 +56,7 @@ Expose only the intended custom mapped POST route over HTTPS with source restric
 
 Privately transfer the receiver token into DATA_DIR/hook_token, owned by UID/GID 10001 with mode 0600. Do not print it. Set OPENCLAW_HOOK_URL to the exact reachable mapped HTTPS route. Set PUSH_CHATS to an approved subset of ALLOWED_CHATS and PUSH_INTERVAL_SECONDS (default 60). Recreate with `docker compose up -d` and inspect `docker compose logs --tail=50 reader`.
 
-The API token, local wacli webhook key and OpenClaw hook token serve different roles; do not interchange them. No receiver-side filter/queue is installed by the example. Sender batching is implemented; returning 204 from a transform discards/acknowledges events unless the receiver persists them first.
+The API token, local wacli webhook key and OpenClaw hook token serve different roles; do not interchange them. No receiver-side filter/queue is installed by the example. For durable receiver deduplication and one-minute batching before any model call, follow [the optional Gateway-host queue runbook](../integrations/openclaw/README.md). Sender batching is implemented; returning 204 from a transform discards/acknowledges events unless the receiver persists them first.
 
 ## 6. Acceptance and handoff
 

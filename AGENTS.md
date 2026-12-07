@@ -20,6 +20,7 @@ This project is a read-only HTTP wrapper around wacli with optional content-free
 - statuslog.py: content-free structured logs; check.py / smoke.py: operator checks.
 - tests/: standard-library unittest suite with synthetic data/fake CLI.
 - Dockerfile / compose*.yaml: image and example deployments.
+- integrations/openclaw/: optional durable Gateway-host ingress queue/transform; private installed configs and state stay outside Git.
 - docs/INSTALL.md: agent installation runbook (Docker and OpenClaw).
 - docs/OPENCLAW.md: hook contract, security boundaries and integration examples.
 

@@ -1,0 +1,8 @@
+{
+  "queue_path": "/absolute/private/path/whatsapp-receiver/inbox.db",
+  "allowed_chats": ["15550000001@s.whatsapp.net"],
+  "interval_seconds": 60,
+  "agent_id": "main",
+  "dispatch_url": "http://127.0.0.1:18789/hooks/agent",
+  "hook_token_env_name": "WHATSAPP_PROXY_HOOK_TOKEN_ACCOUNT"
+}

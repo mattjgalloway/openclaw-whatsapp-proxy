@@ -18,3 +18,5 @@ data/
 *.swp
 *.swo
 *~
+
+integrations/openclaw/receiver-config.json

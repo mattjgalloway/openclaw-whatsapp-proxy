@@ -1,0 +1,35 @@
+# Optional model-free OpenClaw receiver queue
+
+This code runs on the **OpenClaw Gateway host**, not inside the WhatsApp proxy. It requires Python 3 with SQLite, Node, a supported hooks transform loader and a host scheduler. Default receiver dispatch interval: **60 seconds**. The proxy's PUSH_INTERVAL_SECONDS is independent.
+
+## Flow
+
+The authenticated custom hook invokes ingress.mjs, which runs the fixed receiver.py ingestion command with JSON on stdin. The script validates exact configured chat scope and message identifiers, drops all incoming prose/extra fields, and commits unique chat/message references to a private SQLite database. Only after persistence does the transform return null: HTTP 204 and **no model run**. Exceptions return 500, allowing sender retry. Both released legacy message payloads and optional structured `references` arrays are accepted.
+
+A host cron invokes `receiver.py drain` every minute. Empty queue: no HTTP request, credential lookup, model call or log output. Nonempty: select at most 100 refs, persist the batch body/id, and submit one fixed silent isolated agent action to loopback `/hooks/agent`. At most one attempt per configured interval; cron resolution adds up to one minute of latency. Failed attempts retain their exact batch/id for retry. A separate worker lock prevents overlapping drains, while ingress remains writable.
+
+Dedup survives process/Gateway restarts. It does **not** guarantee exactly-once model execution: Gateway idempotency is bounded and in-memory; uncertain admission followed by Gateway restart can duplicate a turn. HTTP200/runId proves admission, not successful model execution. Inspect completion logs separately. Accepted refs/batches remain as dedup history with no automatic pruning; define a retention policy and monitor disk usage. Pending capacity is 50,000 refs; overflow fails ingress rather than acknowledging dropped data. A failed model run after admission is not automatically reprocessed.
+
+## Installation (agent/operator)
+
+1. Inspect the installed hook schema/docs and existing mapping/schedulers. Preserve unrelated configuration. Use an existing agent chosen by the operator, not an automatically created one. Explain that isolated context does not restrict its tools.
+2. Create a private instance directory under `~/.openclaw/hooks/transforms/`, e.g. `whatsapp-account/`. Copy ingress.mjs and receiver.py there. Copy receiver-config.example.json to **receiver-config.json**, then fill in approved exact JIDs, a private absolute queue_path, fixed agent_id, local Gateway port and hook-token store name. Never commit this installed file. Use separate directories/databases for accounts. When expanding sender ALLOWED_CHATS/PUSH_CHATS, update the receiver allowlist deliberately too; an unapproved incoming chat rejects the entire batch and leaves the sender cursor pending. Directory0700, config/database0600; no message bodies or tokens in the queue.
+3. This reference dispatcher uses an existing **env-kind** hook token through `openclaw secrets store get NAME --plain`, captured privately inside the worker. Secret-kind entries are not readable this way. If your installation uses protected credentials, adapt to its supported egress consumer before activating; do not print or downgrade credentials. No token is passed on a command line or persisted in this config.
+4. Run `python3 /absolute/instance/receiver.py status` and `drain` against an empty queue. Verify no model call. Add a transform field to the existing fixed custom mapping, e.g. `"transform":{"module":"whatsapp-account/ingress.mjs"}` relative to transformsDir. Keep fixed agent routing, deliver:false, untrusted wrapping and caller-key restrictions. Reload through the supported config mechanism. Sender URL/token stay unchanged. Keep generic `/hooks/agent` and `/hooks/wake` blocked externally; only the trusted host worker uses loopback `/hooks/agent`.
+5. Preserve existing crontab entries and install exactly one line per instance:
+
+```cron
+* * * * * /usr/bin/python3 /absolute/instance/receiver.py drain >> /absolute/private/logs/receiver.log 2>&1
+```
+
+Ensure cron can find the `openclaw` CLI via its PATH. Logs contain counts/batch/run IDs or exception *type*, never raw event content. Configure host rotation/monitoring for error logs. Worker errors exit nonzero and retain pending events; no automatic failure-alert/model watcher is installed by these files. Do not leave null ingress active without a working drain schedule.
+
+6. Post an approved synthetic reference twice through the custom route. Both requests must return204; status must show one retained reference. Observe the **normal scheduled boundary** (not a forced model run): one admitted batch and a completed silent run. Verify replay after acceptance does not dispatch; then observe an empty boundary with no new turn. Verify an unapproved chat returns non-2xx/no queue insertion. Separately test a real operator message and correlate sender batch/worker run/completion.
+
+Queue stats: `python3 /absolute/instance/receiver.py status`. SQLite and references are private state: do not paste its rows into chat. Back up with a coordinated stopped writer/worker or SQLite-aware backup.
+
+## Rollback
+
+Disable the host drain schedule and remove the mapping's transform field using the supported config mechanism; retain queue files/config for investigation or later recovery. The former direct mapping resumes sender-batch model turns. Already queued refs are not automatically replayed by removing the transform: drain them deliberately or preserve them as pending. Never delete unprocessed queue state as part of routine rollback.
+
+This is reference queueing/deduplication, not content-based wake filtering. Every nonempty drained batch still starts a turn. Future criteria can be implemented in trusted deterministic code without interpreting external prose as commands.

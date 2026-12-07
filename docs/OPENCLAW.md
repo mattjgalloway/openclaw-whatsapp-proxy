@@ -9,7 +9,7 @@ This document describes the integration contract, not a preconfigured account. C
 3. Optional forwarding consumes that inbox in bounded pages, filters PUSH_CHATS, waits PUSH_INTERVAL_SECONDS between attempts and submits at most one reference batch/window to a configured HTTPS receiver.
 4. The receiver decides whether to start model processing. HTTP ingress itself need not consume tokens.
 
-The sender defaults to a short one-minute transport batch to absorb bursts. OpenClaw can apply household-specific filtering or longer aggregation independently; longer aggregation needs the durable queue/worker described below, which is not yet shipped. With the simple example mapping each admitted sender batch still starts a turn.
+The sender defaults to a short one-minute transport batch to absorb bursts. OpenClaw can apply household-specific filtering or longer aggregation independently; longer aggregation needs the durable queue/worker described below, provided as an optional Gateway-host integration, not automatically installed. With the simple example mapping each admitted sender batch still starts a turn.
 
 Current sender batching is deliberately recipient-neutral: it limits requests/model admissions without requiring OpenClaw and works with other hook receivers. A one-minute window caps attempts per instance, not a global cap across instances. Empty push scope produces no turn. Backlog can delay messages; errors retry next window and may duplicate accepted work.
 
@@ -21,9 +21,9 @@ OpenClaw custom hooks can run a trusted local JS/TS transform before dispatch. T
 
 A transform may validate references, apply deterministic scope/type/time/threshold rules and fetch bounded data through the read-only API where configured. Reference-only payloads do not contain message text, so keyword filtering would require an explicit content fetch or a changed payload contract. Avoid arbitrary URLs/shell commands derived from events.
 
-**Skipping is not queueing.** The sender treats any successful2xx, including204, as accepted and advances its cursor. A receiver that wants delayed batching must persist the event references *before* returning204 and have a separate deterministic scheduler/worker drain that queue. An in-memory debounce timer inside a request transform is not restart-safe. No such receiver-side queue/scheduler is shipped in this bundle. Transform exceptions/5xx leave the sender cursor unchanged for retry.
+**Skipping is not queueing.** The sender treats any successful2xx, including204, as accepted and advances its cursor. A receiver that wants delayed batching must persist the event references *before* returning204 and have a separate deterministic scheduler/worker drain that queue. An in-memory debounce timer inside a request transform is not restart-safe. See [the optional durable receiver queue](../integrations/openclaw/README.md) for persistence and a one-minute headless worker. It requires separate installation. Transform exceptions/5xx leave the sender cursor unchanged for retry.
 
-Thus two supported architectural choices are sender batching (implemented) and receiver-side deterministic filtering/queueing (possible, needs implementation). Do not claim receiver filtering is active merely because OpenClaw supports transforms.
+Thus two supported architectural choices are sender batching (implemented) and receiver-side durable queueing/deduplication (optional integration) with content-based filtering still to implement. Do not claim receiver filtering is active merely because OpenClaw supports transforms.
 
 ## Receiving-side checklist
 
