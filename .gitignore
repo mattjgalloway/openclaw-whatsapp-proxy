@@ -1,0 +1,20 @@
+secrets/
+config/
+.env
+__pycache__/
+data/
+*.py[cod]
+.venv/
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite*
+*.pem
+*.key
+*.tar.gz
+
+# Editor scratch files
+*.swp
+*.swo
+*~

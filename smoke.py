@@ -1,0 +1,59 @@
+"""Docker-only real CLI live-WAL test using temporary synthetic state, not an account."""
+import hashlib
+import json
+from pathlib import Path
+import sqlite3
+import subprocess
+import tempfile
+
+with tempfile.TemporaryDirectory() as temp:
+    store = Path(temp)/'store'
+    store.mkdir()
+    def run(args, ro=True):
+        command = ['wacli','--store',str(store),'--json'] + (['--read-only'] if ro else []) + args
+        return json.loads(subprocess.check_output(command))
+    run(['messages','list'], ro=False)
+    db = sqlite3.connect(store/'wacli.db')
+    db.execute('PRAGMA journal_mode=WAL')
+    db.execute('PRAGMA wal_autocheckpoint=0')
+    chat = '15550000001@s.whatsapp.net'
+    db.execute('INSERT INTO chats(jid,kind,name) VALUES(?,?,?)',(chat,'dm','Synthetic'))
+    def insert(mid):
+        db.execute('INSERT INTO messages(chat_jid,msg_id,ts,from_me,text,display_text) VALUES(?,?,?,?,?,?)',
+                   (chat,mid,1700000000,0,'synthetic invoice','synthetic invoice'))
+        db.commit()
+    insert('synthetic-1')
+    assert (store/'wacli.db-wal').exists()
+    assert not (store/'session.db').exists()
+    def hashes():
+        return {p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in store.iterdir()
+                if p.name in ('wacli.db','wacli.db-wal')}
+    # Read-only file permissions simulate inability to modify the store; actual
+    # Docker RO mount and true overlapping sync remain separate operator checks.
+    for p in store.iterdir():
+        p.chmod(0o400)
+    store.chmod(0o500)
+    try:
+        before = hashes()
+        result = run(['messages','search','--chat',chat,'--','invoice'])
+        assert result['success'] and 'synthetic-1' in json.dumps(result)
+        assert run(['messages','show','--chat',chat,'--id','synthetic-1'])['success']
+        assert run(['messages','changes','--checkpoint'])['success']
+        assert hashes() == before
+        # The already-open writer can update its open WAL. A new CLI process
+        # must see that update without a database copy or session connection.
+        insert('synthetic-2')
+        before = hashes()
+        result = run(['messages','list','--chat',chat])
+        assert result['success'] and 'synthetic-2' in json.dumps(result)
+        assert hashes() == before
+        denied = subprocess.run(['wacli','--store',str(store),'--read-only','send','text',
+                                 '--to',chat,'--message','NEVER SEND'],capture_output=True)
+        assert denied.returncode != 0 and b'read-only' in denied.stderr.lower()
+        assert not (store/'session.db').exists()
+    finally:
+        store.chmod(0o700)
+        for p in store.iterdir():
+            p.chmod(0o600)
+        db.close()
+print('PASS: live WAL reads see new commits; archive bytes unchanged by reads; send refused')

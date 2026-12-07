@@ -1,0 +1,124 @@
+from contextlib import closing
+import hashlib
+import hmac
+import http.client
+import json
+from pathlib import Path
+import sqlite3
+import sys
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from service import State, make_handler, cli
+from http.server import ThreadingHTTPServer
+
+CHAT = '15550000001@s.whatsapp.net'
+OTHER = '15550000002@s.whatsapp.net'
+KEY = 'k'*64
+TOKEN = 't'*64
+
+def sign(raw):
+    return 'sha256=' + hmac.new(KEY.encode(),raw,hashlib.sha256).hexdigest()
+
+class TestService(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.calls = []
+        def runner(args):
+            self.calls.append(args)
+            return {'synthetic': True}
+        self.state = State(str(Path(self.temp.name)/'events.db'), [CHAT], runner)
+        self.server = ThreadingHTTPServer(('127.0.0.1',0),make_handler(self.state,TOKEN,KEY))
+        self.thread = threading.Thread(target=self.server.serve_forever,daemon=True)
+        self.thread.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def request(self, method, path, body=None, token=TOKEN, headers=None):
+        conn = http.client.HTTPConnection('127.0.0.1',self.server.server_port,timeout=5)
+        h = {'Authorization':'Bearer '+token}
+        h.update(headers or {})
+        conn.request(method,path,body=body,headers=h)
+        response = conn.getresponse()
+        data = json.loads(response.read())
+        code = response.status
+        conn.close()
+        return code, data
+
+    def test_auth_and_scope_fail_closed(self):
+        self.assertEqual(self.request('GET','/messages?chat='+CHAT,token='wrong')[0],401)
+        self.assertEqual(self.request('GET','/messages?chat='+OTHER)[0],403)
+        self.state.allowed = frozenset()
+        self.assertEqual(self.request('GET','/messages?chat='+CHAT)[0],403)
+        self.assertEqual(self.calls,[])
+
+    def test_no_mutation_or_arbitrary_arguments(self):
+        for route in ('/send','/exec','/sql','/mark-read'):
+            self.assertEqual(self.request('POST',route,body=b'{}')[0],404)
+        for suffix in ('&command=send','&limit=999999','&chat='+CHAT,'&id=foo'):
+            self.assertEqual(self.request('GET','/messages?chat='+CHAT+suffix)[0],400)
+        self.assertFalse(self.calls)
+
+    def test_search_flag_injection_is_only_text(self):
+        code, body = self.request('GET','/search?chat='+CHAT+'&query=--send')
+        self.assertEqual(code,200)
+        self.assertTrue(body['untrusted_data'])
+        self.assertEqual(self.calls[-1][-2:],['--','--send'])
+        self.assertEqual(self.calls[-1][:2],['messages','search'])
+        self.assertEqual(self.request('GET','/message?chat='+CHAT+'&id=--send')[0],400)
+
+    def test_webhook_signature_size_and_json_validation(self):
+        raw = json.dumps({'Chat':CHAT,'ID':'m1','Text':'never log or store me'}).encode()
+        self.assertEqual(self.request('POST','/webhook',body=raw)[0],401)
+        self.assertEqual(self.request('POST','/webhook',body=raw,headers={'X-Wacli-Signature':sign(raw)})[0],200)
+        bad = b'[]'
+        self.assertEqual(self.request('POST','/webhook',body=bad,headers={'X-Wacli-Signature':sign(bad)})[0],400)
+        self.assertEqual(self.request('POST','/webhook',body=b'x'*262145)[0],413)
+        self.assertNotIn(b'never log or store me',Path(self.state.path).read_bytes())
+
+    def test_replay_restart_and_disallowed_events(self):
+        for chat in (CHAT,CHAT,OTHER):
+            raw = json.dumps({'Chat':chat,'ID':'m1'}).encode()
+            self.state.webhook(raw,sign(raw),KEY)
+        restarted = State(self.state.path,[CHAT])
+        page = restarted.events(0,100)
+        self.assertEqual(len(page['items']),1)
+        self.assertEqual(restarted.events(page['next_after'],100)['items'],[])
+        restarted.allowed = frozenset()
+        page = restarted.events(0,100)
+        self.assertEqual(page['items'],[])
+        self.assertGreater(page['next_after'],0)
+
+    def test_reconciliation_atomic_checkpoint_and_retry(self):
+        responses = [
+            {'next_checkpoint':'start'},
+            {'changes':[{'operation':'upsert','chat_jid':CHAT,'msg_id':'m2'},
+                        {'operation':'upsert','chat_jid':OTHER,'msg_id':'secret'}], 'next_checkpoint':'end'},
+        ]
+        self.state.runner = lambda args: responses.pop(0)
+        self.state.reconcile()
+        self.assertFalse(self.state.events(0,100)['items'])
+        self.state.reconcile()
+        self.assertEqual(len(self.state.events(0,100)['items']),1)
+        self.state.runner = lambda args: {'changes':[{'operation':'upsert','chat_jid':CHAT,'msg_id':'m3'}]}
+        with self.assertRaises(KeyError):
+            self.state.reconcile()
+        self.assertEqual(len(self.state.events(0,100)['items']),1)
+        with self.state.db() as db:
+            self.assertEqual(db.execute('SELECT value FROM kv').fetchone()[0],'end')
+
+    def test_cli_always_read_only_and_no_shell(self):
+        class Result:
+            stdout = b'{"success":true,"data":{}}'
+        with patch('service.subprocess.run',return_value=Result()) as run:
+            cli(['messages','list'])
+        args, kwargs = run.call_args
+        self.assertEqual(args[0][:6],['/usr/local/bin/wacli','--store','/data/session','--read-only','--json','messages'])
+        self.assertNotIn('shell',kwargs)
+        self.assertEqual(kwargs['timeout'],20)
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,27 @@
+# Example only: replace ./data:/data with a named volume if preferred.
+# Use a distinct Compose project and DATA_DIR/PORT for each instance.
+services:
+  reader:
+    image: whatsapp-reader:local
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    # Startup initializes ownership of the bind, then drops to UID/GID 10001.
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE, SETUID, SETGID, KILL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ['/tmp:rw,noexec,nosuid,size=32m']
+    pids_limit: 128
+    mem_limit: 512m
+    ports:
+      - '${BIND_IP:-127.0.0.1}:${PORT:-8787}:8080'
+    volumes:
+      - '${DATA_DIR:-./data}:/data'
+    environment:
+      ALLOWED_CHATS: '${ALLOWED_CHATS:-}'
+      PUSH_CHATS: '${PUSH_CHATS:-}'
+      PUSH_INTERVAL_SECONDS: '${PUSH_INTERVAL_SECONDS:-300}'
+      OPENCLAW_HOOK_URL: '${OPENCLAW_HOOK_URL:-}'
+    logging:
+      driver: local
+      options: {max-size: '5m', max-file: '2'}

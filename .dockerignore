@@ -1,0 +1,8 @@
+# Explicit allowlist: private local state cannot enter the build context.
+*
+!Dockerfile
+!reader
+!*.py
+!LICENSE
+!licenses/
+!licenses/wacli-MIT.txt
