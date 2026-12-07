@@ -18,11 +18,11 @@ The synthetic smoke test needs no WhatsApp account and verifies real CLI live-WA
 ### Building from source (development / before first release)
 
 ```sh
-docker compose -f compose.yaml -f compose.build.yaml build
-docker compose -f compose.yaml -f compose.build.yaml run --rm reader smoke
+docker build -t ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.1.0 .
+docker compose run --rm --pull never reader smoke
 ```
 
-For a source deployment, use both `-f` arguments on **every** subsequent Compose command in this guide (pair, chats, up, exec, logs and stop), so it continues using the local image rather than the default GHCR image. CI uses the same explicit overlay.
+This tags the local build with the image reference in compose.yaml, so the same Compose commands below work without another file. Do not run `docker compose pull` for a local build; it would replace it once that tag is published. If you change the Compose image version, use that same reference in the build command. CI builds and smoke-tests directly with Docker.
 
 ## Pair, configure, start
 
@@ -99,7 +99,7 @@ The same container runs the forwarding worker; no extra Compose overlay/service.
 
 ## Dockhand / reusable distribution
 
-Dockhand can use the default Compose file without a source build context once its image tag is published and pullable. Choose an absolute DATA_DIR on the actual Docker host. Pairing requires a private interactive terminal. Before the first release, use the source checkout and explicit build overlay. See [release instructions](docs/RELEASING.md).
+Dockhand can use the default Compose file without a source build context once its image tag is published and pullable. Choose an absolute DATA_DIR on the actual Docker host. Pairing requires a private interactive terminal. Before the first release, build from the source checkout as above. See [release instructions](docs/RELEASING.md).
 
 ## Boundaries and remaining checks
 

@@ -12,13 +12,13 @@ No release/image publication is performed just by preparing these files. CI on p
 
 ## Dockhand
 
-A released image lets Dockhand use pull-only `compose.yaml` and an absolute data bind without the source build context. Before a release exists, use the full checkout and explicit compose.build.yaml overlay on compose.yaml. Dockhand adoption/Git-backed stack paths and private bind access must be checked for the installed version; retain existing project/data identity during handover.
+A released image lets Dockhand use pull-only `compose.yaml` and an absolute data bind without the source build context. Before a release exists, build from the full checkout with the same image reference as compose.yaml, following README.md. Dockhand adoption/Git-backed stack paths and private bind access must be checked for the installed version; retain existing project/data identity during handover.
 
 ## Updates
 
 Update the wacli commit/base-image pins deliberately and review upstream migrations/CLI/webhook changes. Rerun unit/HTTP tests, synthetic Docker smoke and live operator acceptance as appropriate. Alpine package dependencies are not fully version-locked. Supply-chain provenance/SBOM, automated dependency scanning and multi-architecture builds are future work, not supplied guarantees.
 
-Official workflow reference: https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images . This project uses native Docker CLI commands after a pinned checkout action to keep the initial workflow small.
+Official workflow reference: https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images . This project uses native Docker CLI commands after the checkout action to keep the initial workflow small.
 
 
 ## wacli dependency policy

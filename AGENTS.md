@@ -27,7 +27,7 @@ This project is a read-only HTTP wrapper around wacli with optional content-free
 
 Python uses the standard library; no pip install is required. Keep production reads as fixed CLI argument lists, never shell strings. Keep logs content-free. Add meaningful regression tests for changed API, scope, cursor or lifecycle behaviour; use synthetic fixtures only.
 
-Run `python3 -m unittest discover -s tests -v`. When Docker is available, run `docker compose config --quiet`, `docker compose -f compose.yaml -f compose.build.yaml build` and `docker compose -f compose.yaml -f compose.build.yaml run --rm reader smoke`. These do not prove live delivery or phone read-state. Report checks actually run and remaining operator checks separately.
+Run `python3 -m unittest discover -s tests -v`. When Docker is available, run `docker compose config --quiet`, the Docker build and synthetic smoke commands in README.md. These do not prove live delivery or phone read-state. Report checks actually run and remaining operator checks separately.
 
 ## Git and releases
 

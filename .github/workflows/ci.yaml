@@ -10,16 +10,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Unit and HTTP integration tests (no WhatsApp account)
         run: python3 -m unittest discover -s tests -v
       - name: Compose validation
-        run: |
-          docker compose config --quiet
-          docker compose -f compose.yaml -f compose.build.yaml config --quiet
+        run: docker compose config --quiet
       - name: Build pinned wacli and application
-        run: docker compose -f compose.yaml -f compose.build.yaml build
+        run: docker build -t whatsapp-reader:test .
       - name: Real CLI synthetic live-WAL smoke test
-        run: docker compose -f compose.yaml -f compose.build.yaml run --rm reader smoke
+        run: |
+          docker run --rm --read-only --cap-drop=ALL \
+            --cap-add=CHOWN --cap-add=FOWNER --cap-add=DAC_OVERRIDE \
+            --cap-add=SETUID --cap-add=SETGID --cap-add=KILL \
+            --security-opt=no-new-privileges:true \
+            --tmpfs /data:rw,nosuid,size=64m --tmpfs /tmp:rw,noexec,nosuid,size=32m \
+            whatsapp-reader:test smoke

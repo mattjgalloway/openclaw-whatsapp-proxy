@@ -34,7 +34,7 @@ docker compose exec reader reader check
 
 The check covers internal API authentication/readiness, not host port reachability. Test access from the actual OpenClaw host and from a disallowed host. Restrict API exposure to the private network/source; use TLS/VPN across untrusted links.
 
-Default compose.yaml pulls the literal versioned GHCR image; verify the release exists first. Before the first release or for development, use the source-build overlay from README.md, adding both -f arguments to every Compose command. For Dockhand, use the default pull-only file after a released image is verified pullable. See RELEASING.md. Preserve project name and absolute data bind when adopting an existing stack. Never run two sync writers on the same directory.
+Default compose.yaml pulls the literal versioned GHCR image; verify the release exists first. Before the first release or for development, follow the local Docker build instructions in README.md, tagging the image with the same reference as compose.yaml (skip pulling for local builds). For Dockhand, use the default pull-only file after a released image is verified pullable. See RELEASING.md. Preserve project name and absolute data bind when adopting an existing stack. Never run two sync writers on the same directory.
 
 ## 3. OpenClaw side: API access first
 
