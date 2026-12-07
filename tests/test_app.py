@@ -42,3 +42,23 @@ class ChatDiscoveryTests(unittest.TestCase):
         self.assertEqual(command[-4:],['chats','list','--query=--send','--limit=100'])
         self.assertIn('--full',chats_command([]))
         with self.assertRaises(SystemExit):chats_command(['--limit','0'])
+
+class PushLifecycleTests(unittest.TestCase):
+    def test_empty_and_search_only_policies_do_not_launch_bridge_or_need_hook_token(self):
+        import app
+        from unittest.mock import Mock
+        for chats in ([],[{'jid':'15550000001@s.whatsapp.net','name':'Synthetic','push':False}],
+                      [{'jid':'15550000001@s.whatsapp.net','name':'Synthetic','push':True}]):
+            handlers={};child=Mock();child.poll.return_value=None
+            with tempfile.TemporaryDirectory() as root, \
+                 patch('chatconfig.load_chats',return_value=chats), \
+                 patch.dict(os.environ,{'OPENCLAW_HOOK_URL':'https://example.invalid/hooks/unused'}), \
+                 patch('app.DATA',Path(root)), \
+                 patch('app.signal.signal',side_effect=lambda sig,fn:handlers.update({sig:fn})), \
+                 patch('app.subprocess.Popen',return_value=child) as launch, \
+                 patch('app.time.sleep',side_effect=lambda _:handlers[app.signal.SIGTERM]()), \
+                 patch('app.stop'),patch('app.emit'):
+                app.serve()
+                scripts=[c.args[0][-1] for c in launch.call_args_list]
+                self.assertEqual('/app/bridge.py' in scripts,any(c['push'] for c in chats))
+                self.assertIn('/app/service.py',scripts)

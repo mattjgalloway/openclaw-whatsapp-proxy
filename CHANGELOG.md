@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Do not start the optional bridge for empty/search-only policies; unused push configuration no longer requires a hook credential.
+
 ## 0.4.1 — 2026-12-07
 
 - Restore the database context-manager import removed during 0.4.0 preparation; 0.4.0 failed CI and did not publish an image.

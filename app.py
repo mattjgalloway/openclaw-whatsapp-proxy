@@ -44,7 +44,7 @@ def stop(child):
 
 def serve():
     from chatconfig import load_chats
-    load_chats()  # Fail before starting sync when operator policy is invalid.
+    chats = load_chats()  # Fail before starting sync when operator policy is invalid.
     emit("service_start")
     children = []
     quitting = False
@@ -61,7 +61,7 @@ def serve():
         children.append(child)
         return child
     api = start('service.py')
-    bridge = start('bridge.py') if os.environ.get('OPENCLAW_HOOK_URL') else None
+    bridge = start('bridge.py') if os.environ.get('OPENCLAW_HOOK_URL') and any(c['push'] for c in chats) else None
     if bridge is None:
         emit('push_disabled')
     sync, retry = None, 0
