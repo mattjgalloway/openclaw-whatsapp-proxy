@@ -43,6 +43,8 @@ def stop(child):
 
 
 def serve():
+    from chatconfig import load_chats
+    load_chats()  # Fail before starting sync when operator policy is invalid.
     emit("service_start")
     children = []
     quitting = False

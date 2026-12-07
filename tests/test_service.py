@@ -48,6 +48,17 @@ class TestService(unittest.TestCase):
         conn.close()
         return code, data
 
+    def test_configured_chat_metadata_only_and_auth(self):
+        self.state.chats = [{'jid': CHAT, 'name': 'Example label', 'push': True},
+                            {'jid': OTHER, 'name': 'must not expose', 'push': False}]
+        self.assertEqual(self.request('GET', '/chats', token='wrong')[0], 401)
+        code, data = self.request('GET', '/chats')
+        self.assertEqual(code, 200)
+        self.assertEqual(data['chats'], self.state.chats[:1])
+        self.assertTrue(data['untrusted_data'])
+        self.assertEqual(self.request('GET', '/chats?query=anything')[0], 404)
+        self.assertEqual(self.calls, [])
+
     def test_auth_and_scope_fail_closed(self):
         self.assertEqual(self.request('GET','/messages?chat='+CHAT,token='wrong')[0],401)
         self.assertEqual(self.request('GET','/messages?chat='+OTHER)[0],403)

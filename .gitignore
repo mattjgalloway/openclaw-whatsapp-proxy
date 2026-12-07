@@ -20,3 +20,6 @@ data/
 *~
 
 integrations/openclaw/receiver-config.json
+
+# Private labelled chat policy
+/chats.yaml

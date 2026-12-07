@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+
+- Optional authoritative YAML chat policy with comments, labels and default-off per-chat push; existing environment scope remains supported.
+- Authenticated `/chats` returns configured policy only, including display labels, without unrestricted archive discovery.
+
 ## 0.1.1 — 2026-12-07
 
 - Optional Gateway-host durable receiver queue: model-free ingress, reference deduplication and 60-second scheduled dispatch.

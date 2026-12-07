@@ -32,6 +32,7 @@ jobs:
       # Repeat tests here so publication cannot race or bypass Python CI.
       - name: Run tests and validate Compose
         run: |
+          python3 -m pip install -r requirements.txt
           python3 -m unittest discover -s tests -v
           docker compose config --quiet
       - name: Set up Docker Buildx

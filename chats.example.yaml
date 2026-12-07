@@ -1,0 +1,9 @@
+# Copy to private chats.yaml; listing grants search access. Restart after edits.
+chats:
+  # Example community announcement subgroup, not the community parent.
+  - name: Example announcements
+    jid: "120363000000001@g.us"
+    push: true
+  - name: Example parents
+    jid: "120363000000002@g.us"
+    # push defaults to false (search only)

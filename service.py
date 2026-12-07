@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+from chatconfig import JID, load_chats
 import sqlite3
 import subprocess
 import threading
@@ -15,7 +16,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 MAX_BODY = 262144
-JID = re.compile(r"[0-9]+@(s\.whatsapp\.net|g\.us|lid)\Z")
 
 
 def secret(name):
@@ -38,8 +38,9 @@ def cli(args):
 
 
 class State:
-    def __init__(self, path, allowed, runner=cli):
+    def __init__(self, path, allowed, runner=cli, chats=None):
         self.path, self.allowed, self.runner = path, frozenset(allowed), runner
+        self.chats = chats if chats is not None else [{"jid": j, "name": "", "push": False} for j in sorted(self.allowed)]
         self.lock = threading.Lock()
         self.reconcile_ok = False
         with self.db() as db:
@@ -129,6 +130,8 @@ def make_handler(state, token, webhook_key):
                     return self.reply(200, {'archive_file_age_seconds': age, 'reconciliation_ok': state.reconcile_ok,
                                             'allowed_chats': len(state.allowed), 'mode': 'silent',
                                             'scope': 'local_archive_not_complete_whatsapp_history'})
+                if url.path == '/chats' and not q:
+                    return self.reply(200, {'untrusted_data': True, 'chats': [c for c in state.chats if c['jid'] in state.allowed]})
                 if url.path == '/events':
                     if set(q) - {'after', 'limit'}:
                         raise ValueError()
@@ -195,10 +198,9 @@ def make_handler(state, token, webhook_key):
 
 
 def main():
-    allowed = [j.strip() for j in os.environ.get('ALLOWED_CHATS', '').split(',') if j.strip()]
-    if not isinstance(allowed, list) or any(not isinstance(j,str) or not JID.fullmatch(j) for j in allowed):
-        raise ValueError('chats.json must contain exact JIDs')
-    state = State('/data/state/inbox.db', allowed)
+    chats = load_chats()
+    allowed = {c['jid'] for c in chats}
+    state = State('/data/state/inbox.db', allowed, chats=chats)
     def poll():
         previous = None
         while True:

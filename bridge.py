@@ -40,14 +40,11 @@ def request(url, token, body=None):
         return result
 
 def settings(env):
-    from service import JID
+    from chatconfig import load_chats
     interval = int(env.get('PUSH_INTERVAL_SECONDS', '60'))
     if not 1 <= interval <= 86400:
         raise ValueError('PUSH_INTERVAL_SECONDS must be 1..86400')
-    exposed = {j.strip() for j in env.get('ALLOWED_CHATS','').split(',') if j.strip()}
-    pushed = {j.strip() for j in env.get('PUSH_CHATS','').split(',') if j.strip()}
-    if any(not JID.fullmatch(j) for j in pushed) or not pushed <= exposed:
-        raise ValueError('PUSH_CHATS must be exact JIDs included in ALLOWED_CHATS')
+    pushed = {c['jid'] for c in load_chats(env) if c['push']}
     return interval, pushed
 
 

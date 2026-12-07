@@ -80,11 +80,16 @@ Compose is just an example: users can replace the bind with `reader-data:/data` 
 
 Do not point two running instances at the same DATA_DIR. Do not reuse a directory from an older prototype blindly: older `/session` and inbox volumes had a different layout; stop that stack and migrate deliberately, or use a fresh directory and link a new device.
 
+## Labelled chat policy (unreleased; requires an image newer than 0.1.1)
+
+For multiple chats, use [chats.example.yaml](chats.example.yaml) as the template for a private `chats.yaml`. Comments and `name` labels make opaque JIDs manageable. See [the policy/migration guide](docs/CHAT_POLICY.md). Being listed grants search access; `push` defaults to false. `CHATS_FILE` makes the file authoritative over both env lists. Policy changes require container recreation; there is no hot reload. Existing env-only installs remain supported.
+
 ## API
 
 All GET endpoints require the API token:
 
 - `/health`
+- `/chats` — configured chat labels, exact JIDs and push flags only (unreleased). No archive discovery; no query parameters. Labels are untrusted data.
 - `/messages?chat=JID&limit=50[&after=DATE&before=DATE]`
 - `/search?chat=JID&query=TEXT&limit=50`
 - `/message?chat=JID&id=MSG_ID`
