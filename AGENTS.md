@@ -29,10 +29,23 @@ Python uses the standard library; no pip install is required. Keep production re
 
 Run `python3 -m unittest discover -s tests -v`. When Docker is available, run `docker compose config --quiet`, the Docker build and synthetic smoke commands in README.md. These do not prove live delivery or phone read-state. Report checks actually run and remaining operator checks separately.
 
-## Git and releases
+## Commit conventions
 
-Commit in logical, reviewable chunks with descriptive messages. Stage explicit paths; inspect staged changes for private data and unrelated operator edits. Ignore editor scratch files. Do not modify an operator's in-progress files or overwrite deployment state.
+- Use logical, independently reviewable commits, not one dump of unrelated changes. Keep a fix and its regression test together; separate unrelated dependency, documentation and CI work where practical.
+- Match the existing Conventional Commit-style subjects: `feat: add ...`, `fix: handle ...`, `docs: explain ...`, `ci: validate ...`, `chore: update ...` or `test: cover ...`. Use a concise imperative summary. Optional scopes are fine when useful; do not add an issue number or claim a release that does not exist.
+- Examples: `feat: add per-chat push filtering`, `fix: preserve cursor after hook failure`, `ci: publish images on version tag pushes`.
+- Stage explicit paths and review `git diff --cached` / `git diff --cached --check`. Exclude private data, editor scratch files and unrelated operator edits. Do not overwrite in-progress changes.
+- Commit completed authorized work locally. Default collaboration convention: the maintainer reviews and pushes; agents do not push, create/push release tags, publish images or deploy unless explicitly instructed. Never amend/rebase published history or move a released tag without explicit direction.
+- Handoff with commit hashes, changes, checks actually run, remaining checks and whether anything was pushed/published. A local commit is not a deployment.
 
-Local commits are distinct from pushing, publishing images and deploying. Follow the operator's requested ownership of those steps. See docs/RELEASING.md for CI/GHCR release mechanics; do not invent published versions or image destinations. Preserve upstream licence notices when changing dependencies.
+## Version and release conventions
+
+- Branch name is `main`, not `master`. Workflows use readable major-version action tags (for example `actions/checkout@v6`); do not silently replace these with SHA pins.
+- `ci.yaml` runs Python tests. `docker.yaml` builds and smoke-tests on main pushes, PRs, manual runs and matching version-tag pushes. Main/PR/manual runs do not publish.
+- Release by pushing an annotated stable tag `vX.Y.Z` on the reviewed commit. That tag push—not a GitHub release page—runs tests, builds, smoke-tests and publishes the exact tested image. Full procedure: [docs/RELEASING.md](docs/RELEASING.md).
+- Registry version drops the leading `v`: tag `v0.2.0` produces image `:0.2.0`. No moving `latest`, main or development images are published. Initial platform support is linux/amd64 only.
+- When preparing a version, update CHANGELOG.md and the literal versioned image reference in compose.yaml, plus matching documentation examples. Keep one deployment Compose file; source builds use Docker directly as described in README.md. No IMAGE environment-variable indirection or build overlay is needed.
+- Keep unit tests and real-CLI image smoke checks before publication. Do not rebuild a different image after the smoke test. Verify Actions success and registry pullability before suggesting deployment; HTTP admission and model completion are separate acceptance checks.
+- Preserve upstream notices. Update wacli deliberately in a dedicated commit following the dependency policy in docs/RELEASING.md, not floating HEAD/latest resolution.
 
 Deployment configuration belongs outside Git. No deployment/admin access is assumed. Preserve data and settings during updates; follow the installation runbook instead of improvising live changes.

@@ -10,9 +10,21 @@ No release/image publication is performed just by preparing these files. CI on m
 6. Set the literal `image:` in compose.yaml to the verified published version (or observed digest for immutable deployment). The planned initial reference is `ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.1.0`. Run `docker compose config --quiet`, `docker compose pull` and `docker compose up -d`. Preserve the existing Compose project name, absolute DATA_DIR, .env and private data. Stop an older differently named stack first; never run two writers against one store. No re-pairing should be needed while the linked session remains valid.
 7. Validate readiness/scoped reads and push. Roll back using the previous known image/source only after considering schema compatibility and a stopped-stack backup; do not blindly downgrade a migrated archive.
 
+## Preparing the next version
+
+Select a stable `X.Y.Z` appropriate to the change (patch for compatible fixes, minor for new features; describe compatibility changes explicitly, particularly while pre-1.0). Inspect existing local/remote tags before choosing an unused version; never infer publication from a local tag.
+
+Update CHANGELOG.md with a versioned entry and update the literal image version in compose.yaml and matching README/installation examples. Commit the release preparation logically, e.g. `chore: prepare v0.2.0 release`. This does not itself publish. Leave maintainer review/pushing to the maintainer unless explicitly delegated; see ../AGENTS.md for commit and handoff conventions.
+
 ## Tagging a release
 
-After pushing the reviewed main commit (including the tag-trigger workflow) and checking CI:
+The maintainer runs these from the checkout after reviewing the clean tree and intended HEAD. Push main first and check CI/Docker results for that exact commit:
+
+```sh
+git push origin main
+```
+
+Then create/push the chosen unused version tag on that reviewed commit (initial-release example below; substitute the new version for later releases):
 
 ```sh
 git tag -a v0.1.0 -m "Release v0.1.0"
