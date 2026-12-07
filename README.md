@@ -26,7 +26,14 @@ This tags the local build with the image reference in compose.yaml, so the same 
 
 ## Pair, configure, start
 
-Pair privately in your terminal:
+Create the required private policy file before any Compose command (`chats.yaml` is bind-mounted):
+
+```sh
+printf 'chats: []\n' > chats.yaml
+chmod 644 chats.yaml
+```
+
+Then pair privately in your terminal:
 
 ```sh
 docker compose run --rm reader pair
@@ -43,13 +50,12 @@ docker compose run --rm reader chats --query "School" --limit 100
 
 For a running stack, use `docker compose exec reader reader chats --query "School"` instead. Older images (including0.1.0) lack these wrapper flags; see [the setup runbook](docs/INSTALL.md#find-the-jids-before-setting-scope) for the underlying read-only wacli command. Add `--json` for machine-readable output or increase `--limit` (max1000). Copy the full JID from the chosen row, including its suffix; duplicate names need manual disambiguation. Discovery never changes the allowlists and remains a local operator command, not an unrestricted HTTP endpoint. Keep names/IDs private.
 
-Copy `.env.example` to `.env`. Set `ALLOWED_CHATS` to approved exact comma-separated JIDs (empty exposes none). Set `BIND_IP` to your Docker host's actual LAN address if your agent needs access; the default `127.0.0.1` is host-local only. Choose `PORT`, e.g. 8787. Example placeholder JID:
+Copy `.env.example` to `.env`. Put approved full JIDs, names and per-chat `push` flags in `chats.yaml` using [chats.example.yaml](chats.example.yaml). `chats: []` exposes none. Set `BIND_IP` to your Docker host's actual LAN address if your agent needs access; the default `127.0.0.1` is host-local only. Choose `PORT`, e.g. 8787. Example placeholder JID:
 
 ```dotenv
 BIND_IP=127.0.0.1
 PORT=8787
 DATA_DIR=./data
-ALLOWED_CHATS=15550000001@s.whatsapp.net
 OPENCLAW_HOOK_URL=
 ```
 
@@ -82,7 +88,7 @@ Do not point two running instances at the same DATA_DIR. Do not reuse a director
 
 ## Labelled chat policy (0.2.0+)
 
-For multiple chats, use [chats.example.yaml](chats.example.yaml) as the template for a private `chats.yaml`. Comments and `name` labels make opaque JIDs manageable. See [the policy/migration guide](docs/CHAT_POLICY.md). Being listed grants search access; `push` defaults to false. `CHATS_FILE` makes the file authoritative over both env lists. Policy changes require container recreation; there is no hot reload. Existing env-only installs remain supported.
+Use [chats.example.yaml](chats.example.yaml) as the template for a private `chats.yaml`. Comments and `name` labels make opaque JIDs manageable. See [the policy/migration guide](docs/CHAT_POLICY.md). Being listed grants search access; `push` defaults to false. `CHATS_FILE` defaults to `/config/chats.yaml`; the file is required. Policy changes require container recreation; there is no hot reload. There is no env-list configuration path.
 
 ## API
 
@@ -101,7 +107,7 @@ wacli signs its loopback webhook with the automatically generated `/data/webhook
 
 ## Optional silent OpenClaw push
 
-Leave OPENCLAW_HOOK_URL empty initially. `PUSH_CHATS` is a separate comma-separated subset of ALLOWED_CHATS; empty means no wakeups. `PUSH_INTERVAL_SECONDS` defaults to60 (one minute), configurable 1..86400. Shorter intervals can create more model turns with the simple hook mapping; receiver-side filtering/aggregation is not installed automatically. The bridge waits a full interval even on restart, examines at most100 queued references and triggers at most one turn per window. Search-only events are skipped permanently by this push cursor; adding a chat later does not replay skipped events. No matching events means no model call. Backlogs drain one page/window, so high volume can cause latency. Each instance has its own rate bound. Retries after uncertain acceptance may duplicate a batch; this is not an exactly-once guarantee. Once a restricted reachable OpenClaw agent hook is configured, place its token in `DATA_DIR/hook_token` (UID10001, mode0600), set OPENCLAW_HOOK_URL to its private fixed mapped hook endpoint (for example `/hooks/whatsapp`), then recreate the container with `docker compose up -d`.
+Leave OPENCLAW_HOOK_URL empty initially. Only YAML entries with `push: true` are forwarded; all others are search-only. `PUSH_INTERVAL_SECONDS` defaults to60 (one minute), configurable 1..86400. Shorter intervals can create more model turns with the simple hook mapping; receiver-side filtering/aggregation is not installed automatically. The bridge waits a full interval even on restart, examines at most100 queued references and triggers at most one turn per window. Search-only events are skipped permanently by this push cursor; adding a chat later does not replay skipped events. No matching events means no model call. Backlogs drain one page/window, so high volume can cause latency. Each instance has its own rate bound. Retries after uncertain acceptance may duplicate a batch; this is not an exactly-once guarantee. Once a restricted reachable OpenClaw agent hook is configured, place its token in `DATA_DIR/hook_token` (UID10001, mode0600), set OPENCLAW_HOOK_URL to its private fixed mapped hook endpoint (for example `/hooks/whatsapp`), then recreate the container with `docker compose up -d`.
 
 The same container runs the forwarding worker; no extra Compose overlay/service. It sends content-free event-reference batches with `deliver:false` and asks for silent handling. Hook schema, agent restrictions/routing and actual silence require operator verification against the installed OpenClaw version. No OpenClaw config is modified automatically. Acceptance is at-least-once; crashes can duplicate a batch, and HTTP acceptance is not an agent-processing acknowledgement. Your agent still needs the reader URL/API token to fetch content.
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Require YAML as the sole chat policy; remove environment chat-list and receiver manual-list fallback. Compose now mounts the policy by default.
+
 ## 0.2.0 — 2026-12-07
 
 - Optional receiver API-policy mode follows proxy push settings without a duplicate allowlist; pending references are revalidated before dispatch.

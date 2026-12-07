@@ -62,6 +62,9 @@ class ReceiverTests(unittest.TestCase):
         self.assertIn('test1', sent[0]['message'])
         self.assertEqual(self.q.ingest(self.rows), 0)
 
+    def test_receiver_requires_api_scope(self):
+        with self.assertRaises(ValueError): r.configured_scope({'allowed_chats':[CHAT]})
+
     def test_remote_policy_auth_schema_and_no_local_fallback(self):
         from unittest.mock import patch
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer

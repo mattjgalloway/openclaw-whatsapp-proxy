@@ -16,7 +16,7 @@ For a fresh installation, run from the checkout:
 cp .env.example .env
 ```
 
-Do not overwrite an existing .env. Set DATA_DIR to a dedicated private directory on the Docker host, and choose BIND_IP/PORT. Start with empty ALLOWED_CHATS/PUSH_CHATS and OPENCLAW_HOOK_URL. Then:
+Do not overwrite an existing .env. Set DATA_DIR to a dedicated private directory on the Docker host, and choose BIND_IP/PORT. Create a private `chats.yaml` containing `chats: []` before Compose commands (required bind), and leave OPENCLAW_HOOK_URL empty. Then:
 
 ```sh
 docker compose pull
@@ -46,9 +46,9 @@ Older images such as0.1.0 have a JSON-only `reader chats` wrapper without these 
 wacli --store /data/session --read-only --full chats list --query "School" --limit 100
 ```
 
-Copy the **entire JID including its suffix**, e.g. `15550000001@s.whatsapp.net` (synthetic example), not just its numeric part. Select only operator-approved chats. Put exact comma-separated IDs into ALLOWED_CHATS; put only the subset needing automatic processing into PUSH_CHATS. Empty push scope means no wakeups. For the optional receiver queue, prefer the authenticated API policy mode described in integrations/openclaw/README.md; legacy local allowed_chats mode needs a matching manual update. Chat discovery itself never updates scope or sends messages, and no unrestricted HTTP chat-list endpoint is provided. Do not paste the full list/names/IDs into public/group chat or commit them.
+Copy the **entire JID including its suffix**, e.g. `15550000001@s.whatsapp.net` (synthetic example), not just its numeric part. Select only operator-approved chats. Put full IDs and labels in the required `chats.yaml`; set `push: true` only for chats needing automatic processing. Empty push scope means no wakeups. The optional receiver queue reads this scope through authenticated `/chats`; see integrations/openclaw/README.md. Chat discovery itself never updates scope or sends messages, and no unrestricted HTTP chat-list endpoint is provided. Do not paste the full list/names/IDs into public/group chat or commit them.
 
-Alternatively, configure labelled YAML using [CHAT_POLICY.md](CHAT_POLICY.md) (requires 0.2.0 or newer). That file replaces both env scope lists.
+Configure labelled YAML using [CHAT_POLICY.md](CHAT_POLICY.md) (requires 0.2.0 or newer). That file is the only chat-scope configuration.
 
 After configuring scope, start/verify:
 
@@ -80,7 +80,7 @@ Expose only the intended custom mapped POST route over HTTPS with source restric
 
 ## 5. Docker side: enable forwarding
 
-Privately transfer the receiver token into DATA_DIR/hook_token, owned by UID/GID 10001 with mode 0600. Do not print it. Set OPENCLAW_HOOK_URL to the exact reachable mapped HTTPS route. Set PUSH_CHATS to an approved subset of ALLOWED_CHATS and PUSH_INTERVAL_SECONDS (default 60). Recreate with `docker compose up -d` and inspect `docker compose logs --tail=50 reader`.
+Privately transfer the receiver token into DATA_DIR/hook_token, owned by UID/GID 10001 with mode 0600. Do not print it. Set OPENCLAW_HOOK_URL to the exact reachable mapped HTTPS route. Select `push: true` entries in YAML and set PUSH_INTERVAL_SECONDS (default 60). Recreate with `docker compose up -d` and inspect `docker compose logs --tail=50 reader`.
 
 The API token, local wacli webhook key and OpenClaw hook token serve different roles; do not interchange them. No receiver-side filter/queue is installed by the example. For durable receiver deduplication and one-minute batching before any model call, follow [the optional Gateway-host queue runbook](../integrations/openclaw/README.md). Sender batching is implemented; returning 204 from a transform discards/acknowledges events unless the receiver persists them first.
 

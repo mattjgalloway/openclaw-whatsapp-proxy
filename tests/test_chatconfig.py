@@ -34,7 +34,6 @@ class ChatConfigTests(unittest.TestCase):
             self.assertNotIn(CHAT, str(e.exception))
         with self.assertRaises(ValueError): load_chats({'CHATS_FILE':'/nonexistent','ALLOWED_CHATS':CHAT})
 
-    def test_env_compatibility_and_push_subset(self):
-        self.assertEqual(settings({'ALLOWED_CHATS':CHAT,'PUSH_CHATS':CHAT}), (60,{CHAT}))
-        with self.assertRaises(ValueError):load_chats({'PUSH_CHATS':CHAT})
-        with self.assertRaises(ValueError):load_chats({'ALLOWED_CHATS':'bad'})
+    def test_missing_file_has_no_env_list_fallback(self):
+        for env in ({'CHATS_FILE':''}, {'CHATS_FILE':'/nonexistent', 'ALLOWED_CHATS':CHAT, 'PUSH_CHATS':CHAT}):
+            with self.assertRaises(ValueError): load_chats(env)

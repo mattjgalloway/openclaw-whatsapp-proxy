@@ -16,11 +16,9 @@ services:
       - '${BIND_IP:-127.0.0.1}:${PORT:-8787}:8080'
     volumes:
       - '${DATA_DIR:-./data}:/data'
-      # Optional labelled policy (0.2.0+); create the file first.
-      # - './chats.yaml:/config/chats.yaml:ro'
+      # Required YAML policy; create the file before deploying.
+      - './chats.yaml:/config/chats.yaml:ro'
     environment:
-      CHATS_FILE: '${CHATS_FILE:-}'
-      ALLOWED_CHATS: '${ALLOWED_CHATS:-}'
-      PUSH_CHATS: '${PUSH_CHATS:-}'
+      CHATS_FILE: /config/chats.yaml
       PUSH_INTERVAL_SECONDS: '${PUSH_INTERVAL_SECONDS:-60}'
       OPENCLAW_HOOK_URL: '${OPENCLAW_HOOK_URL:-}'

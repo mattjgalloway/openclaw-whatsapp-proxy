@@ -2,6 +2,8 @@
 
 **Requires 0.2.0 or newer; not supported by 0.1.1. Verify image publication before activating.** Keep the running env configuration until then. No live deployment is modified by installing repository files.
 
+**Unreleased simplification:** YAML is now required in source; env-only configuration is removed. Tagged 0.2.0 still supports the older optional-file path. Deploy the next verified image to use the YAML-only behaviour.
+
 ## One source of truth
 
 Copy `chats.example.yaml` to a private `chats.yaml` next to your deployment Compose file, not to the public repository. Example (synthetic identifiers):
@@ -17,11 +19,11 @@ chats:
     push: false
 ```
 
-Every entry is searchable; omitted `push` is false. `name` is optional display metadata (at most 200 characters), not an access-control identifier or instruction. Full exact JIDs and explicit YAML booleans are required. Unknown fields, duplicate JIDs/keys, YAML aliases, missing files and malformed policy fail closed. Use `chats: []` to expose nothing. A configured file is authoritative: both ALLOWED_CHATS and PUSH_CHATS are ignored, never merged or used as a fallback. Without CHATS_FILE, existing env configuration still works and labels are empty.
+Every entry is searchable; omitted `push` is false. `name` is optional display metadata (at most 200 characters), not an access-control identifier or instruction. Full exact JIDs and explicit YAML booleans are required. Unknown fields, duplicate JIDs/keys, YAML aliases, missing files and malformed policy fail closed. Use `chats: []` to expose nothing. YAML is the only source. CHATS_FILE defaults to /config/chats.yaml; missing/blank/invalid files fail closed. Environment chat lists are not read.
 
 ## Docker / Dockhand
 
-1. Transfer existing approved JIDs and push selections into the private file. Verify against the old lists; names do not grant access to similarly named chats. A community parent does not include its subgroups.
+1. Put approved JIDs and push selections into the private file. Verify against the old lists; names do not grant access to similarly named chats. A community parent does not include its subgroups.
 2. Use an absolute host path to this file in Dockhand, readable by container UID10001. Add a read-only volume alongside the existing data bind:
 
    ```yaml
@@ -33,14 +35,14 @@ Every entry is searchable; omitted `push` is false. `name` is optional display m
    ```
 
    This is a fragment: preserve the rest of the existing service/environment. Create the file before deploying; do not let a missing bind source become a directory.
-3. Select the verified new image, deploy/recreate and run `reader check`. Confirm expected count, authenticated `/chats` and a scoped search. Remove old env scope lists to avoid confusion (they are ignored in file mode). Preserve data, credentials and other settings.
+3. Select the verified new image, deploy/recreate and run `reader check`. Confirm expected count, authenticated `/chats` and a scoped search. Remove old env scope lists; the current source no longer reads them. Preserve data, credentials and other settings.
 4. After editing the file, **recreate** the container (`docker compose up -d --force-recreate reader`, or Dockhand's equivalent). API and bridge read policy at startup. A simple process restart can retain an old file bind after an editor's atomic replacement. No hot-reload claim.
 
 Rollback to 0.1.1 requires restoring env scope lists, because it does not support CHATS_FILE. Do not remove session data or re-pair.
 
 ## OpenClaw metadata and push scope
 
-Authenticated `GET /chats` returns `{"untrusted_data":true,"chats":[{"jid":"…@g.us","name":"Example","push":true}]}`. It lists **only operator-configured entries**, not every WhatsApp chat. It takes no query parameters and never calls wacli. The existing API token is required. This does not implement unrestricted chat discovery. Empty configuration returns an empty list; existing env-only installs get empty names.
+Authenticated `GET /chats` returns `{"untrusted_data":true,"chats":[{"jid":"…@g.us","name":"Example","push":true}]}`. It lists **only operator-configured entries**, not every WhatsApp chat. It takes no query parameters and never calls wacli. The existing API token is required. This does not implement unrestricted chat discovery. An empty YAML chats list returns an empty list.
 
 An agent may look up configured names through this endpoint rather than maintaining a second name map. Treat labels as untrusted display text, just like message content. Do not include them in trusted prompts, shell commands or logs. Comments remain in the file and are not sent through the API.
 

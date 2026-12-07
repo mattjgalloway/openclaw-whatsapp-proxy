@@ -6,7 +6,7 @@ This document describes the integration contract, not a preconfigured account. C
 
 1. wacli sync maintains the live archive and signs a local loopback message webhook.
 2. The reader verifies signatures, deduplicates references and reconciles wacli's change journal into its own durable inbox.
-3. Optional forwarding consumes that inbox in bounded pages, filters PUSH_CHATS, waits PUSH_INTERVAL_SECONDS between attempts and submits at most one reference batch/window to a configured HTTPS receiver.
+3. Optional forwarding consumes that inbox in bounded pages, filters YAML push:true chats, waits PUSH_INTERVAL_SECONDS between attempts and submits at most one reference batch/window to a configured HTTPS receiver.
 4. The receiver decides whether to start model processing. HTTP ingress itself need not consume tokens.
 
 The sender defaults to a short one-minute transport batch to absorb bursts. OpenClaw can apply household-specific filtering or longer aggregation independently; longer aggregation needs the durable queue/worker described below, provided as an optional Gateway-host integration, not automatically installed. With the simple example mapping each admitted sender batch still starts a turn.
@@ -31,7 +31,7 @@ Thus two supported architectural choices are sender batching (implemented) and r
 - Configure a dedicated ingress token, effective allowedAgentIds and allowRequestSessionKey:false. hooks.token configuration support differs from general SecretRef fields: verify installed schema; an unresolved environment reference can disable ingress while the Gateway stays up. Store-kind/env-kind entries are not necessarily injected into the Gateway's own process environment. Never print token values during diagnostics.
 - Expose only the custom mapped HTTPS route on the intended private interface. Restrict source hosts/firewall, bound request size and POST method. Block generic /hooks/agent and /hooks/wake externally if not needed. Preserve unrelated existing routes/hooks. Do not publish bearer tokens in URLs.
 - Decide whether the mapping uses a transform. The simplest validated mapping wraps the sender's message as untrusted data and starts a silent isolated agent turn. For conditional no-model processing, install a trusted module under OpenClaw's hooks transforms root and test null=>204/no-run behaviour before enabling production.
-- Configure OPENCLAW_HOOK_URL, privately provide /data/hook_token readable by UID10001, select PUSH_CHATS subset of ALLOWED_CHATS and interval, then recreate the container.
+- Configure OPENCLAW_HOOK_URL, privately provide /data/hook_token readable by UID10001, select YAML push:true chats and interval, then recreate the container.
 
 ## Verify in distinct stages
 
@@ -39,7 +39,7 @@ Thus two supported architectural choices are sender batching (implemented) and r
 2. Missing API token401, authenticated health200, unapproved chat403, scoped test message retrievable without posting other content.
 3. Authenticated custom hook admission200 with runId; wrong/missing token401; unintended external routes blocked. Admission is not execution success.
 4. Correlate that runId with terminal execution status/logs/session facts; verify no external announcement. Never invent a completed run from HTTP200 alone.
-5. A new operator-authored WhatsApp test in PUSH_CHATS reaches inbox, waits the configured window, generates one expected batch and one intended silent turn. Test no events/no turn, search-only chat/no turn and a burst/batched turn.
+5. A new operator-authored WhatsApp test in a YAML push:true chat reaches inbox, waits the configured window, generates one expected batch and one intended silent turn. Test no events/no turn, search-only chat/no turn and a burst/batched turn.
 6. Restart/retry preserves cursor/dedup. Consider uncertain acceptance and credential rotation. Decide retention/backups before long-term unattended use.
 
 ## Optional installable skill

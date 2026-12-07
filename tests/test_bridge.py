@@ -3,19 +3,22 @@ from pathlib import Path
 import sqlite3
 import sys
 import unittest
+import tempfile
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from bridge import settings, forward_once
 A='15550000001@s.whatsapp.net'
 B='15550000002@s.whatsapp.net'
 class BridgeTests(unittest.TestCase):
     def test_interval_and_scope(self):
-        self.assertEqual(settings({}), (60,set()))
-        self.assertEqual(settings({'ALLOWED_CHATS':A+','+B,'PUSH_CHATS':A,'PUSH_INTERVAL_SECONDS':'60'}),(60,{A}))
-        for value in ('1','10','86400'):
-            self.assertEqual(settings({'PUSH_INTERVAL_SECONDS':value}), (int(value),set()))
-        for env in ({'PUSH_INTERVAL_SECONDS':'0'},{'PUSH_INTERVAL_SECONDS':'-1'},
-                    {'PUSH_INTERVAL_SECONDS':'86401'},{'PUSH_INTERVAL_SECONDS':'invalid'},{'PUSH_CHATS':A},{'ALLOWED_CHATS':A,'PUSH_CHATS':'*'}):
-            with self.assertRaises(ValueError):settings(env)
+        with tempfile.TemporaryDirectory() as root:
+            path=Path(root)/'chats.yaml'
+            path.write_text('chats: []')
+            env={'CHATS_FILE':str(path)}
+            self.assertEqual(settings(env), (60,set()))
+            for value in ('1','10','86400'):
+                self.assertEqual(settings(dict(env,PUSH_INTERVAL_SECONDS=value)), (int(value),set()))
+            for value in ('0','-1','86401','invalid'):
+                with self.assertRaises(ValueError):settings(dict(env,PUSH_INTERVAL_SECONDS=value))
 
     def test_selected_batch_and_failed_delivery_keeps_cursor(self):
         db=sqlite3.connect(':memory:');self.addCleanup(db.close)

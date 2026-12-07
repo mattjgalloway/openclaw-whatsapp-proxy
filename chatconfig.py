@@ -24,26 +24,21 @@ class StrictLoader(yaml.SafeLoader):
 
 def load_chats(env=None):
     env = os.environ if env is None else env
-    path = env.get('CHATS_FILE', '').strip()
-    if path:
-        try:
-            with Path(path).open('rb') as stream:
-                raw = stream.read(262145)
-            if len(raw) > 262144:
-                raise ValueError()
-            doc = yaml.load(raw, Loader=StrictLoader)
-            if not isinstance(doc, dict) or set(doc) != {'chats'} or not isinstance(doc['chats'], list):
-                raise ValueError()
-            rows = doc['chats']
-        except Exception:
-            # Parser diagnostics can contain private file contents. Never echo them.
-            raise ValueError('CHATS_FILE must be a readable valid chat policy') from None
-    else:
-        allowed = [j.strip() for j in env.get('ALLOWED_CHATS', '').split(',') if j.strip()]
-        pushed = {j.strip() for j in env.get('PUSH_CHATS', '').split(',') if j.strip()}
-        if not pushed <= set(allowed):
-            raise ValueError('PUSH_CHATS must be included in ALLOWED_CHATS')
-        rows = [{'jid': j, 'name': '', 'push': j in pushed} for j in allowed]
+    path = env.get('CHATS_FILE', '/config/chats.yaml').strip()
+    try:
+        if not path:
+            raise ValueError()
+        with Path(path).open('rb') as stream:
+            raw = stream.read(262145)
+        if len(raw) > 262144:
+            raise ValueError()
+        doc = yaml.load(raw, Loader=StrictLoader)
+        if not isinstance(doc, dict) or set(doc) != {'chats'} or not isinstance(doc['chats'], list):
+            raise ValueError()
+        rows = doc['chats']
+    except Exception:
+        # Parser diagnostics can contain private file contents. Never echo them.
+        raise ValueError('CHATS_FILE must be a readable valid chat policy') from None
     result, seen = [], set()
     for row in rows:
         if not isinstance(row, dict) or set(row) - {'jid', 'name', 'push'}:

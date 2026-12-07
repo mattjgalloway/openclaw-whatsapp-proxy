@@ -43,32 +43,32 @@ def refs(payload, allowed):
 
 def configured_scope(cfg):
     """Resolve policy from a trusted configured API, never from hook payloads."""
-    if cfg.get('scope_url'):
-        u = urlsplit(cfg['scope_url'])
-        if (u.scheme not in ('http', 'https') or not u.hostname or u.path != '/chats'
-                or u.username or u.password or u.query or u.fragment):
-            raise ValueError('scope_url must be a fixed reader /chats URL')
-        key = subprocess.check_output(['openclaw', 'secrets', 'store', 'get',
-                                      cfg['api_token_env_name'], '--plain'], text=True, timeout=5).strip()
-        req = Request(cfg['scope_url'], headers={'Authorization': 'Bearer ' + key})
-        with build_opener(ProxyHandler({}), NoRedirect()).open(req, timeout=5) as response:
-            raw = response.read(262145)
-        if len(raw) > 262144:
-            raise ValueError('oversize scope response')
-        rows = json.loads(raw)['chats']
-        if not isinstance(rows, list):
-            raise ValueError('invalid scope response')
-        allowed, seen = set(), set()
-        for row in rows:
-            jid = row.get('jid') if isinstance(row, dict) else None
-            if (not isinstance(jid, str) or not re.fullmatch(r'[0-9]+@(s\.whatsapp\.net|g\.us|lid)', jid)
-                    or jid in seen or type(row.get('push')) is not bool):
-                raise ValueError('invalid scope entry')
-            seen.add(jid)
-            if row['push']:
-                allowed.add(jid)
-        return allowed
-    return set(cfg['allowed_chats'])
+    if not cfg.get('scope_url'):
+        raise ValueError('scope_url is required; configure the proxy /chats endpoint')
+    u = urlsplit(cfg['scope_url'])
+    if (u.scheme not in ('http', 'https') or not u.hostname or u.path != '/chats'
+            or u.username or u.password or u.query or u.fragment):
+        raise ValueError('scope_url must be a fixed reader /chats URL')
+    key = subprocess.check_output(['openclaw', 'secrets', 'store', 'get',
+                                  cfg['api_token_env_name'], '--plain'], text=True, timeout=5).strip()
+    req = Request(cfg['scope_url'], headers={'Authorization': 'Bearer ' + key})
+    with build_opener(ProxyHandler({}), NoRedirect()).open(req, timeout=5) as response:
+        raw = response.read(262145)
+    if len(raw) > 262144:
+        raise ValueError('oversize scope response')
+    rows = json.loads(raw)['chats']
+    if not isinstance(rows, list):
+        raise ValueError('invalid scope response')
+    allowed, seen = set(), set()
+    for row in rows:
+        jid = row.get('jid') if isinstance(row, dict) else None
+        if (not isinstance(jid, str) or not re.fullmatch(r'[0-9]+@(s\.whatsapp\.net|g\.us|lid)', jid)
+                or jid in seen or type(row.get('push')) is not bool):
+            raise ValueError('invalid scope entry')
+        seen.add(jid)
+        if row['push']:
+            allowed.add(jid)
+    return allowed
 
 class Queue:
     def __init__(self, path):
