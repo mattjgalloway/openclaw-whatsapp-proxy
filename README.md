@@ -2,7 +2,7 @@
 
 One container: wacli receives messages, a small authenticated API queries wacli in read-only mode, and an optional worker forwards silent event references to OpenClaw. No database copies or custom SQL message reader.
 
-**Early-stage, unofficial integration.** Not affiliated with WhatsApp/Meta or an official OpenClaw project. Built on [wacli](https://github.com/openclaw/wacli), which uses an unofficial WhatsApp protocol. Account restrictions are possible. Synthetic Docker/CLI reads and live scoped reads/silent hook runs have been exercised on one deployment; this is not comprehensive account, security or recovery validation. Phone read-state behaviour and exact multi-message batch correlation still require operator checks. No GHCR release is available until a maintainer publishes one. `whatsapp-reader:local` is built from the included Dockerfile (pinned wacli source and base images; Alpine packages are not fully locked).
+**Early-stage, unofficial integration.** Not affiliated with WhatsApp/Meta or an official OpenClaw project. Built on [wacli](https://github.com/openclaw/wacli), which uses an unofficial WhatsApp protocol. Account restrictions are possible. Included synthetic tests are not comprehensive account, security or recovery validation. Each deployment must verify live scoped reads, silent hook execution, phone read-state behaviour and exact multi-message batch correlation. No GHCR release is available until a maintainer publishes one. Source builds use the included Dockerfile (pinned wacli source and base images; Alpine packages are not fully locked).
 
 ## Pull and synthetic test
 

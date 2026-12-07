@@ -3,7 +3,7 @@
 No release/image publication is performed just by preparing these files. CI on main pushes/PRs tests/builds only. Manual workflow runs also test/build without publishing. Publishing a **non-prerelease GitHub release** tagged `vX.Y.Z` triggers the GHCR workflow, after its own tests and real CLI smoke succeed. Initial support is **linux/amd64 only**, not ARM/multi-platform. No `latest` tag is published.
 
 1. Review code, licence/notices, example configuration and security limitations. Ensure no private account data, local .env, tokens or host-specific config is tracked.
-2. Push reviewed source yourself and allow CI to pass. Check GitHub Actions/Packages permissions permit GITHUB_TOKEN package writes. Workflows use GitHub-hosted runners; never run untrusted PR code on a privileged household runner.
+2. Push reviewed source yourself and allow CI to pass. Check GitHub Actions/Packages permissions permit GITHUB_TOKEN package writes. Workflows use GitHub-hosted runners; never run untrusted PR code on a privileged self-hosted runner.
 3. Verify the documented operator checks, including restart/recovery, scope exclusion and phone read-state. Record what remains unverified; do not infer payload membership only from completion timing.
 4. Create/push a version tag pointing at the reviewed commit and publish a matching stable GitHub release, e.g. `v0.1.0`. This is the publication action; it will push `ghcr.io/<owner>/<repo>:0.1.0` if the workflow passes. No personal PAT is needed by the workflow.
 5. Verify the workflow result and image digest; make the GHCR package public if anonymous pulls are intended (repository visibility alone is not a guarantee). Test pulling from the deployment host before switching it.
@@ -23,6 +23,6 @@ Official workflow reference: https://docs.github.com/en/actions/tutorials/publis
 
 ## wacli dependency policy
 
-The initial source pin 7af3255508e80170921dbebceda6eb3b4d0197cc is the snapshot used during initial deployment testing, not a required post-release feature baseline. It is newer than v0.27.0; there is no established requirement to prefer it over that stable release. Do not silently change it as part of unrelated work.
+The initial source pin is 7af3255508e80170921dbebceda6eb3b4d0197cc, newer than v0.27.0. No required post-release feature baseline has been established. Do not silently change the dependency as part of unrelated work; assess compatibility when selecting the next stable release.
 
 Prefer reviewed stable wacli releases for subsequent dependency updates, pinned to their exact Git commit (record both tag and SHA). Never resolve floating HEAD/latest during builds. Make each upgrade a dedicated dependency commit, review upstream CLI/webhook/change-journal and archive migration changes, then run unit tests and the real CLI smoke against the resulting image. Verify scoped live reads, push and phone read-state on an operator deployment before adopting the new proxy image. Record the wacli tag/SHA in release notes. Publish a new proxy image version; existing versioned images/deployments do not auto-upgrade. Back up the stopped stack first and assess migration compatibility before any rollback. If an unreleased fix is necessary, document the exact reason and replacement stable release plan.
