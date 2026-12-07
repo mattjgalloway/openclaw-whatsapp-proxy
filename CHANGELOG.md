@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.1 — 2026-12-07
+
+- Restore the database context-manager import removed during 0.4.0 preparation; 0.4.0 failed CI and did not publish an image.
+
 ## 0.4.0 — 2026-12-07
 
 - Authenticated chat-scoped attachment downloads, bounded temporary storage/concurrency, read-only media access and safe agent-consumer guidance.

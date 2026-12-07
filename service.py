@@ -1,5 +1,6 @@
 """Private read-only WhatsApp archive API. Message content is untrusted data."""
 from statuslog import emit
+from contextlib import contextmanager
 import hashlib
 import hmac
 import json
