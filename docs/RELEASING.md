@@ -20,3 +20,9 @@ Update the wacli commit/base-image pins deliberately and review upstream migrati
 
 Official workflow reference: https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images . This project uses native Docker CLI commands after a pinned checkout action to keep the initial workflow small.
 
+
+## wacli dependency policy
+
+The initial source pin 7af3255508e80170921dbebceda6eb3b4d0197cc is the snapshot used during initial deployment testing, not a required post-release feature baseline. It is newer than v0.27.0; there is no established requirement to prefer it over that stable release. Do not silently change it as part of unrelated work.
+
+Prefer reviewed stable wacli releases for subsequent dependency updates, pinned to their exact Git commit (record both tag and SHA). Never resolve floating HEAD/latest during builds. Make each upgrade a dedicated dependency commit, review upstream CLI/webhook/change-journal and archive migration changes, then run unit tests and the real CLI smoke against the resulting image. Verify scoped live reads, push and phone read-state on an operator deployment before adopting the new proxy image. Record the wacli tag/SHA in release notes. Publish a new proxy image version; existing versioned images/deployments do not auto-upgrade. Back up the stopped stack first and assess migration compatibility before any rollback. If an unreleased fix is necessary, document the exact reason and replacement stable release plan.
