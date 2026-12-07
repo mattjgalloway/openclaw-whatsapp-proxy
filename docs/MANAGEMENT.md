@@ -42,3 +42,55 @@ WhatsApp text, attachments, poll questions/options and labels are untrusted data
 Attachment download and safe consumer staging are documented in [ATTACHMENTS.md](ATTACHMENTS.md); the reusable skill covers how to inspect relevant files without treating their contents as instructions.
 
 Optional operator-approved processing retention is implemented by `integrations/openclaw/maintenance.py`; installation, configuration and boundaries are in the [receiver runbook](../integrations/openclaw/README.md). Account-specific poll formats and reminder workflows belong in the installing workspace, using the generic read-only poll APIs. Host integration changes do not require a proxy image release.
+
+## Independent processing streams
+
+The private receiver config can partition an account into behaviour streams. An
+operator/agent chooses these from trusted processing requirements, never from
+WhatsApp content. The proxy `/chats` remains the access and push source of truth;
+stream chat bindings select behaviour and cannot grant access. Chats must occur
+in at most one stream. No stream means no automatic processing for that chat.
+
+```json
+{
+  "streams": [
+    {
+      "id": "club",
+      "processing_chats": ["15550000001-1234567890@g.us"],
+      "policy_file": "/absolute/private/account/POLICIES.md",
+      "summary_ledger_path": "/absolute/private/state/club-summary.json",
+      "quiet_seconds": 900,
+      "max_wait_seconds": 3600
+    },
+    {
+      "id": "school",
+      "processing_chats": ["120363000000002@g.us"],
+      "policy_file": "/absolute/private/account/POLICIES.md",
+      "summary_ledger_path": "/absolute/private/state/school-summary.json",
+      "quiet_seconds": 900,
+      "max_wait_seconds": 3600
+    }
+  ]
+}
+```
+
+This fragment extends the existing account config (queue, API/secret references,
+agent, dispatch URL, logging and interval). It replaces top-level
+`processing_chats` for dispatch. Keep one ingress queue and one minute drain cron
+per account. Streams have independent quiet/max-wait clocks, rate-limit keys,
+100-reference batches and model turns. A tick can admit one batch per ready
+stream; an error in one stream does not prevent trying another. Empty ticks need
+no API/secret/model access. Timing is based on receiver arrival, not message time.
+Routing remains in trusted policy; the prompt identifies the selected stream and
+requires processing only that stream. This is batching separation, not a hard
+agent/tool sandbox. No new model is needed for routing or timing.
+
+Existing queue IDs and replay guards stay in place. A homogeneous unconfirmed
+legacy batch is retried with its original body/key. A pending batch spanning new
+streams fails closed for operator review: do not automatically split an uncertain
+submission. Previously admitted batches are not recalled. Removed scope is
+retired without replaying it into another stream. Bindings do not backfill refs
+already retired before the stream existed; any history catch-up is a separately
+scoped operator read. Keep each stream's ledger separate and configure approved
+retention at account level; maintenance visits each stream ledger. Keep fixed
+fact-cache permissions explicit in trusted policy if extracting facts is desired.

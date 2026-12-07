@@ -49,3 +49,17 @@ class ManagementTests(unittest.TestCase):
     def test_retention_rejects_invalid_periods_before_access(self):
         for invalid in (0,-1,True,4000,'30'):
             with self.assertRaises(ValueError):m.maintain('not-a-db','not-a-ledger',queue_days=invalid)
+
+    def test_stream_ledger_compacts_without_other_stream_blocking_or_deletion(self):
+        with tempfile.TemporaryDirectory() as root:
+            path=Path(root)/'inbox.db';q=r.Queue(path);ledger=Path(root)/'summary.json'
+            now=1800000000;other='120363000000002@g.us'
+            q.ingest([{'chat':CHAT,'message_id':'done'}],now=1)
+            q.drain({'agent_id':'main'},lambda *_:{'ok':True,'runId':'synthetic'},now=100)
+            with q.db() as db:bid=db.execute('SELECT id FROM batches').fetchone()[0]
+            q.ingest([{'chat':other,'message_id':'other-pending'}],now=1)
+            ledger.write_text(json.dumps({'handled_batches':{bid:{'status':'delivered','handled_at':datetime.fromtimestamp(now-100*86400,timezone.utc).isoformat(),'references':['detail']}}}))
+            counts=m.maintain(path,ledger,now,True,processing_chats=[CHAT])
+            self.assertEqual(counts['receipts_compacted'],1)
+            self.assertEqual(counts['queue_refs_removed'],1)
+            with q.db() as db:self.assertEqual(db.execute('SELECT chat,mid FROM refs').fetchall(),[(other,'other-pending')])

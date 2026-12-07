@@ -18,7 +18,7 @@ def stamp(record):
     except (KeyError, ValueError, TypeError):
         return float('inf')
 
-def maintain(queue_path, ledger_path, now=None, apply=False, queue_days=30, summary_days=90):
+def maintain(queue_path, ledger_path, now=None, apply=False, queue_days=30, summary_days=90, processing_chats=None):
     if any(type(n) is not int or not 1 <= n <= 3650 for n in (queue_days,summary_days)):
         raise ValueError("retention days must be integers1..3650")
     now = time.time() if now is None else now
@@ -52,7 +52,8 @@ def maintain(queue_path, ledger_path, now=None, apply=False, queue_days=30, summ
                     # Keep compact batch ID as another replay guard; no prompt body remains.
                     db.execute("UPDATE batches SET body='' WHERE id=?",(bid,))
             # Skip JSON maintenance while an unhandled admitted/pending batch could be writing it.
-            active = db.execute('SELECT DISTINCT batch FROM refs WHERE sent=0 OR batch IN (SELECT id FROM batches WHERE accepted=1 AND body!=\'\')').fetchall()
+            selection = ' AND chat IN ('+','.join('?' for _ in processing_chats)+')' if processing_chats else ''
+            active = db.execute('SELECT DISTINCT batch FROM refs WHERE (sent=0 OR batch IN (SELECT id FROM batches WHERE accepted=1 AND body!=\'\'))'+selection,tuple(processing_chats or [])).fetchall()
             safe_ledger = all(bid is not None and bid in handled and handled[bid].get('status') in TERMINAL for (bid,) in active)
             if safe_ledger:
                 for bid, record in list(handled.items()):
@@ -78,7 +79,11 @@ if __name__ == '__main__':
     os.umask(0o077)
     p=argparse.ArgumentParser();p.add_argument('--config',type=Path,required=True);p.add_argument('--apply',action='store_true')
     a=p.parse_args();cfg=json.loads(a.config.read_text())
-    result=maintain(cfg['queue_path'],cfg['summary_ledger_path'],apply=a.apply,queue_days=cfg.get('queue_retention_days',30),summary_days=cfg.get('summary_retention_days',90))
+    ledgers = [(stream['summary_ledger_path'],stream['processing_chats']) for stream in cfg['streams']] if 'streams' in cfg else [(cfg['summary_ledger_path'],None)]
+    result = {'queue_refs_removed':0,'bodies_removed':0,'receipts_compacted':0}
+    for ledger, chats in ledgers:
+        counts=maintain(cfg['queue_path'],ledger,apply=a.apply,queue_days=cfg.get('queue_retention_days',30),summary_days=cfg.get('summary_retention_days',90),processing_chats=chats)
+        for key in result: result[key] += counts[key]
     if a.apply:
         status=Path(cfg['queue_path']).with_name('maintenance-status.json')
         temporary=status.with_suffix('.tmp')
