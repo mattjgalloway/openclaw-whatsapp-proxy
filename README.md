@@ -34,11 +34,14 @@ docker compose run --rm reader pair
 
 Scan the QR using WhatsApp → Linked devices. For phone-code pairing use `pair --phone YOUR_INTERNATIONAL_NUMBER`. Do not share codes or QR payloads in a group. Pairing immediately imports whatever history WhatsApp supplies, potentially all chats, not just the API allowlist. History is best-effort, not guaranteed complete.
 
-List archive chat IDs locally:
+Find archive chats locally by name; the default output is a readable table with full JIDs (first 50 recent chats):
 
 ```sh
 docker compose run --rm reader chats
+docker compose run --rm reader chats --query "School" --limit 100
 ```
+
+For a running stack, use `docker compose exec reader reader chats --query "School"` instead. Add `--json` for machine-readable output or increase `--limit` (max1000). Copy the full JID from the chosen row, including its suffix; duplicate names need manual disambiguation. Discovery never changes the allowlists and remains a local operator command, not an unrestricted HTTP endpoint. Keep names/IDs private.
 
 Copy `.env.example` to `.env`. Set `ALLOWED_CHATS` to approved exact comma-separated JIDs (empty exposes none). Set `BIND_IP` to your Docker host's actual LAN address if your agent needs access; the default `127.0.0.1` is host-local only. Choose `PORT`, e.g. 8787. Example placeholder JID:
 
@@ -133,4 +136,4 @@ Compose leaves the logging driver/rotation to the Docker daemon configuration; t
 
 ## Licence and development
 
-MIT; see LICENSE. wacli's MIT notice is retained in licenses/wacli-MIT.txt and the image. See THIRD_PARTY_NOTICES.md. See [AGENTS.md](AGENTS.md) for repository development, [the agent installation runbook](docs/INSTALL.md) for Docker and OpenClaw setup, and [the receiving contract](docs/OPENCLAW.md) for hook details. Receiver-side filtering/queueing and an installable setup skill are not shipped.
+MIT; see LICENSE. wacli's MIT notice is retained in licenses/wacli-MIT.txt and the image. See THIRD_PARTY_NOTICES.md. See [AGENTS.md](AGENTS.md) for repository development, [the agent installation runbook](docs/INSTALL.md) for Docker and OpenClaw setup, and [the receiving contract](docs/OPENCLAW.md) for hook details. Optional [receiver queueing/deduplication](integrations/openclaw/README.md) is supplied for separate Gateway-host installation. Content-based receiver filtering and an installable setup skill are not shipped.

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Optional Gateway-host durable receiver queue: model-free ingress, reference deduplication and 60-second scheduled dispatch.
+- Readable local chat discovery with name/JID search, configurable limit and optional JSON output.
+
 - Allow PUSH_INTERVAL_SECONDS from 1 to 86400 seconds while retaining the 60-second default.
 
 - Publish a moving `latest` image alias alongside tested stable version tags; deployment example remains version-pinned.

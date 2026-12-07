@@ -1,4 +1,5 @@
 """Single-container lifecycle and operator commands; never exposes a shell over HTTP."""
+import argparse
 import os
 from pathlib import Path
 import secrets
@@ -83,6 +84,19 @@ def serve():
             stop(child)
 
 
+def chats_command(argv):
+    parser = argparse.ArgumentParser(prog='reader chats', description='Find local archive chats by name or JID. Does not change exposure scope.')
+    parser.add_argument('--query', default='', help='Search chat names/JIDs locally')
+    parser.add_argument('--limit', type=int, default=50, help='Maximum rows (1..1000; default 50)')
+    parser.add_argument('--json', action='store_true', help='Machine-readable output instead of readable table')
+    args = parser.parse_args(argv)
+    if not 1 <= args.limit <= 1000:
+        parser.error('--limit must be 1..1000')
+    command = ['wacli','--store','/data/session','--read-only']
+    command += ['--json'] if args.json else ['--full']
+    return command + ['chats','list','--query='+args.query,'--limit='+str(args.limit)]
+
+
 def main():
     initialize()
     command = sys.argv[1] if len(sys.argv)>1 else 'serve'
@@ -91,7 +105,7 @@ def main():
     elif command == 'pair':
         os.execv('/usr/local/bin/wacli',['wacli','--store','/data/session','auth',*sys.argv[2:]])
     elif command == 'chats':
-        os.execv('/usr/local/bin/wacli',['wacli','--store','/data/session','--read-only','--json','chats','list'])
+        os.execv('/usr/local/bin/wacli',chats_command(sys.argv[2:]))
     elif command == 'token':
         print((DATA/'api_token').read_text().strip())
     elif command == 'smoke':

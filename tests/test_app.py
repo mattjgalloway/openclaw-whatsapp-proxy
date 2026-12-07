@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from app import initialize, stop
+from app import initialize, stop, chats_command
 
 class LifecycleTests(unittest.TestCase):
     def test_secret_creation_permissions_and_restart_stability(self):
@@ -33,3 +33,12 @@ class LifecycleTests(unittest.TestCase):
             if child.poll() is None:
                 child.kill()
                 child.wait()
+
+class ChatDiscoveryTests(unittest.TestCase):
+    def test_readable_search_and_json_are_fixed_read_only_arguments(self):
+        command=chats_command(['--query=--send','--limit','100','--json'])
+        self.assertIn('--read-only',command)
+        self.assertIn('--json',command)
+        self.assertEqual(command[-4:],['chats','list','--query=--send','--limit=100'])
+        self.assertIn('--full',chats_command([]))
+        with self.assertRaises(SystemExit):chats_command(['--limit','0'])
