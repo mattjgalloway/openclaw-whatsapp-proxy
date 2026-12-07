@@ -1,6 +1,6 @@
 # Labelled chat policy and migration
 
-**Unreleased: these features are not in 0.1.1. Publish and verify a newer image before activating.** Keep the running env configuration until then. No live deployment is modified by installing repository files.
+**Requires 0.2.0 or newer; not supported by 0.1.1. Verify image publication before activating.** Keep the running env configuration until then. No live deployment is modified by installing repository files.
 
 ## One source of truth
 

@@ -2,7 +2,7 @@
 # Use a distinct Compose project and DATA_DIR/PORT for each instance.
 services:
   reader:
-    image: ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.1.1
+    image: ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.2.0
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
@@ -16,7 +16,7 @@ services:
       - '${BIND_IP:-127.0.0.1}:${PORT:-8787}:8080'
     volumes:
       - '${DATA_DIR:-./data}:/data'
-      # Optional labelled policy (newer than 0.1.1); create the file first.
+      # Optional labelled policy (0.2.0+); create the file first.
       # - './chats.yaml:/config/chats.yaml:ro'
     environment:
       CHATS_FILE: '${CHATS_FILE:-}'

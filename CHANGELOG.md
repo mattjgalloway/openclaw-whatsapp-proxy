@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-07
+
 - Optional receiver API-policy mode follows proxy push settings without a duplicate allowlist; pending references are revalidated before dispatch.
 
 

@@ -48,7 +48,7 @@ wacli --store /data/session --read-only --full chats list --query "School" --lim
 
 Copy the **entire JID including its suffix**, e.g. `15550000001@s.whatsapp.net` (synthetic example), not just its numeric part. Select only operator-approved chats. Put exact comma-separated IDs into ALLOWED_CHATS; put only the subset needing automatic processing into PUSH_CHATS. Empty push scope means no wakeups. For the optional receiver queue, prefer the authenticated API policy mode described in integrations/openclaw/README.md; legacy local allowed_chats mode needs a matching manual update. Chat discovery itself never updates scope or sends messages, and no unrestricted HTTP chat-list endpoint is provided. Do not paste the full list/names/IDs into public/group chat or commit them.
 
-Alternatively, configure labelled YAML using [CHAT_POLICY.md](CHAT_POLICY.md) (requires newer than 0.1.1). That file replaces both env scope lists.
+Alternatively, configure labelled YAML using [CHAT_POLICY.md](CHAT_POLICY.md) (requires 0.2.0 or newer). That file replaces both env scope lists.
 
 After configuring scope, start/verify:
 
