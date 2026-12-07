@@ -6,7 +6,7 @@ One container: wacli receives messages, a small authenticated API queries wacli 
 
 ## Pull and synthetic test
 
-Docker Compose v2 is required. The default Compose file uses the literal versioned image `ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.4.1`; it does not build source. Verify that the version-tag workflow has published this image before pulling it; for an unpublished checkout use the source-build option below.
+Docker Compose v2 is required. The default Compose file uses the literal versioned image `ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.4.2`; it does not build source. Verify that the version-tag workflow has published this image before pulling it; for an unpublished checkout use the source-build option below.
 
 ```sh
 docker compose pull
@@ -18,7 +18,7 @@ The synthetic smoke test needs no WhatsApp account and verifies real CLI live-WA
 ### Building from source (development / before first release)
 
 ```sh
-docker build -t ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.4.1 .
+docker build -t ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.4.2 .
 docker compose run --rm --pull never reader smoke
 ```
 

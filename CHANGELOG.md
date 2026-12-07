@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.2 — 2026-12-07
+
+- Add configurable, ledger-confirmed OpenClaw processing retention with compact replay protection.
+- Keep household-specific poll workflows outside the reusable integration.
 - Do not start the optional bridge for empty/search-only policies; unused push configuration no longer requires a hook credential.
 
 ## 0.4.1 — 2026-12-07
