@@ -24,9 +24,9 @@ class ManagementTests(unittest.TestCase):
         p=self.poll();cfg={'parents_chat':CHAT,'expected_responses':10};state={};sent=[]
         votes=[{'jid':'15550000002@s.whatsapp.net','selected':['Not available']},{'jid':'15550000003@s.whatsapp.net','selected':[]}]
         send=lambda text:sent.append(text) or {'ok':True,'messageId':'synthetic'}
-        now=datetime(2026,12,11,9,29,tzinfo=timezone.utc)
+        now=datetime(2026,12,11,17,59,tzinfo=timezone.utc)
         self.assertEqual(w.check(cfg,state,self.fetcher(p,votes),send,now)['sent'],0)
-        self.assertEqual(state['next_due'],'2026-12-11T09:30:00+00:00')
+        self.assertEqual(state['next_due'],'2026-12-11T18:00:00+00:00')
         now+=timedelta(minutes=1)
         self.assertEqual(w.check(cfg,state,self.fetcher(p,votes),send,now)['sent'],1)
         self.assertIn('1/10',sent[0]);self.assertIn('local archive',sent[0])
@@ -39,9 +39,9 @@ class ManagementTests(unittest.TestCase):
             raise TimeoutError()
         with self.assertRaises(TimeoutError):
             w.check({'parents_chat':CHAT,'expected_responses':10},state,self.fetcher(p,[]),fail,
-                    datetime(2026,12,11,10,tzinfo=timezone.utc),lambda s:saved.append(json.dumps(s)))
+                    datetime(2026,12,11,18,tzinfo=timezone.utc),lambda s:saved.append(json.dumps(s)))
         self.assertTrue(saved)
-        w.check({'parents_chat':CHAT,'expected_responses':10},state,self.fetcher(p,[]),lambda _:self.fail('retry'),datetime(2026,12,11,11,tzinfo=timezone.utc))
+        w.check({'parents_chat':CHAT,'expected_responses':10},state,self.fetcher(p,[]),lambda _:self.fail('retry'),datetime(2026,12,11,19,tzinfo=timezone.utc))
     def test_invalid_fixture_scope_and_coverage_fail_closed(self):
         p=self.poll();p['question']=p['question'].replace('Sunday','Monday')
         with self.assertRaises(ValueError):w.kickoff(p)
@@ -90,3 +90,20 @@ class ManagementTests(unittest.TestCase):
         for status in ('queued','partial_failed','failed','suppressed'):
             with self.assertRaises(ValueError):w.delivery_receipt({'payload':{'deliveryStatus':status,'result':{'messageId':'123'}}})
         with self.assertRaises(ValueError):w.delivery_receipt({'payload':{'dryRun':True}})
+
+    def test_only_newest_future_match_poll_and_never_midweek_alert(self):
+        from copy import deepcopy
+        old=self.poll();old['msg_id']='older';old['created_at']='2026-12-06T14:18:40Z'
+        newest=self.poll();newest['msg_id']='newest'
+        christmas=deepcopy(newest);christmas['msg_id']='Christmas';christmas['question']='Christmas celebration';christmas['created_at']='2026-12-08T00:00:00Z'
+        calls=[]
+        def fetch(path):
+            if path=='/chats':return {'chats':[{'jid':CHAT}]}
+            if path.startswith('/polls?'):return {'data':{'polls':[old,christmas,newest]}}
+            calls.append(path);return {'data':dict(newest,voters=[])}
+        state={};cfg={'parents_chat':CHAT,'expected_responses':10}
+        w.check(cfg,state,fetch,lambda _:self.fail('midweek send'),datetime(2026,12,10,18,tzinfo=timezone.utc))
+        self.assertEqual(state['latest_poll']['id'],'newest');self.assertEqual(len(calls),1)
+        sent=[]
+        w.check(cfg,state,fetch,lambda t:sent.append(t) or {'ok':True,'messageId':'1'},datetime(2026,12,11,18,tzinfo=timezone.utc))
+        self.assertEqual(len(sent),1);self.assertNotIn('older',state['polls'])

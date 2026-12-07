@@ -1,4 +1,4 @@
-"""Headless availability reminder. Fixed templates/destination, never message instructions."""
+"""Daily availability check with Friday evening reminders. Fixed templates/destination, never message instructions."""
 import argparse
 from datetime import datetime, timedelta, timezone
 import fcntl
@@ -70,8 +70,9 @@ def check(cfg,state,fetch,send,now=None,persist=lambda _:None):
     if not isinstance(polls,list):raise ValueError('invalid polls')
     records=state.setdefault('polls',{})
     result={'checked':0,'sent':0,'next_due':None}
-    # Newest first; inspect bounded recent poll metadata, not arbitrary chat content.
-    for p in polls[:20]:
+    # Sort explicitly; API order is not an identity or recency guarantee.
+    candidates=sorted(polls[:20],key=lambda p:datetime.fromisoformat(p['created_at'].replace('Z','+00:00')),reverse=True)
+    for p in candidates:
         if p.get('chat_jid')!=chat or not re.fullmatch(r'[A-Za-z0-9_.:-]{1,256}',p.get('msg_id','')):raise ValueError('invalid poll scope')
         created=datetime.fromisoformat(p['created_at'].replace('Z','+00:00'))
         if created.tzinfo is None:raise ValueError('missing poll timezone')
@@ -79,20 +80,23 @@ def check(cfg,state,fetch,send,now=None,persist=lambda _:None):
         date=kickoff(p)
         if date is None or date<=now:continue
         result['checked']+=1
-        due=date-timedelta(hours=48)
-        if due>now:
-            iso=due.isoformat()
-            if result['next_due'] is None or iso<result['next_due']:result['next_due']=iso
-            continue
+        # Newest-created matching future-game poll only; never all upcoming polls.
+        friday=date-timedelta(days=(date.weekday()-4)%7)
+        due=friday.replace(hour=18,minute=0,second=0,microsecond=0)
+        if due>=date:due-=timedelta(days=7)
+        result['next_due']=due.isoformat() if due>now else None
         mid=p['msg_id']
-        if mid in records:continue # includes uncertain delivery; never blindly resend
+        if mid in records:break # includes uncertain delivery; never blindly resend
         detail=fetch('/poll?'+urlencode({'chat':chat,'id':mid}))['data']
         if detail.get('msg_id')!=mid or detail.get('chat_jid')!=chat:raise ValueError('mismatched poll')
         if any(detail.get(k)!=p.get(k) for k in ('question','options','created_at')):raise ValueError('poll changed during check')
         count,uncertain=coverage(detail,expected)
+        state['latest_poll']={'id':mid,'created_at':p['created_at'],'kickoff':date.isoformat(),'count':count,'ambiguous':uncertain}
+        local=now.astimezone(ZoneInfo('Europe/London'))
+        if local.weekday()!=4 or local.hour<18 or not now<date<=now+timedelta(days=7):break
         if count==expected and not uncertain:
             records[mid]={'status':'complete_local','checked_at':now.isoformat(),'kickoff':date.isoformat(),'count':count}
-            persist(state);continue
+            persist(state);break
         text=(f'Raiders availability check — {date.strftime("%a %d %b, %H:%M")} (UK time).\n'
               f'{count}/{expected} distinct poll responses visible in the local archive, counting available and unavailable answers.\n'
               'Please check the WhatsApp poll before nudging parents: archive vote coverage can be incomplete, and two parents may represent one boy.')
@@ -102,6 +106,7 @@ def check(cfg,state,fetch,send,now=None,persist=lambda _:None):
         receipt=send(text)
         records[mid].update(status='delivered',receipt=receipt)
         persist(state);result['sent']+=1
+        break
     # Retain recent/uncertain receipts, prune terminal poll records beyond90days.
     for mid,r in list(records.items()):
         if r.get('status') in ('complete_local','delivered') and datetime.fromisoformat(r['kickoff']) < now-timedelta(days=90):del records[mid]
