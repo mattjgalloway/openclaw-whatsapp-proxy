@@ -86,6 +86,9 @@ class ReceiverTests(unittest.TestCase):
         with patch.object(r.subprocess, 'check_output', return_value='synthetic-token'):
             self.assertEqual(r.configured_scope(cfg), {CHAT})
             self.assertEqual(headers, ['Bearer synthetic-token'])
+            legacy = '15550000001-1234567890@g.us'
+            replies[0] = {'chats':[{'jid':legacy,'push':True}]}
+            self.assertEqual(r.configured_scope(cfg), {legacy})
             replies[0] = {'chats':[{'jid':CHAT,'push':'false'}]}
             with self.assertRaises(ValueError): r.configured_scope(cfg)
             replies[0] = {'chats':[]}
@@ -143,3 +146,11 @@ class ReceiverTests(unittest.TestCase):
             self.assertLessEqual(len(data),4)
             self.assertTrue(all(p.stat().st_size < 1048576 for p in data))
         finally:r.LOG_PATH=old
+
+    def test_legacy_group_reference_is_preserved_and_deduplicated(self):
+        jid = '15550000001-1234567890@g.us'
+        rows = [{'chat': jid, 'message_id': 'legacy-test'}]
+        self.assertEqual(r.refs({'message': 'References\n'+json.dumps(rows)}, {jid}), rows)
+        self.assertEqual(self.q.ingest(rows), 1)
+        self.assertEqual(self.q.ingest(rows), 0)
+        self.assertEqual(self.q.drain(dict(self.cfg, processing_chats=[jid]), lambda *_: {'ok': True, 'runId': 'synthetic'}, now=100)['event'], 'batch_admitted')

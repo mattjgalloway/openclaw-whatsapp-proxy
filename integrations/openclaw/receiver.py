@@ -89,7 +89,7 @@ def configured_scope(cfg):
     allowed, seen = set(), set()
     for row in rows:
         jid = row.get('jid') if isinstance(row, dict) else None
-        if (not isinstance(jid, str) or not re.fullmatch(r'[0-9]+@(s\.whatsapp\.net|g\.us|lid)', jid)
+        if (not isinstance(jid, str) or not re.fullmatch(r'(?:[0-9]+@(s\.whatsapp\.net|lid)|[0-9]+(?:-[0-9]+)?@g\.us)', jid)
                 or jid in seen or type(row.get('push')) is not bool):
             raise ValueError('invalid scope entry')
         seen.add(jid)
@@ -147,7 +147,7 @@ class Queue:
         if not 0 <= quiet <= max_wait <= 86400:
             raise ValueError('invalid discussion timing')
         if 'processing_chats' in cfg and (not isinstance(cfg['processing_chats'], list) or
-                any(not isinstance(j,str) or not re.fullmatch(r'[0-9]+@(s\.whatsapp\.net|g\.us|lid)',j)
+                any(not isinstance(j,str) or not re.fullmatch(r'(?:[0-9]+@(s\.whatsapp\.net|lid)|[0-9]+(?:-[0-9]+)?@g\.us)',j)
                     for j in cfg['processing_chats'])):
             raise ValueError('processing_chats must contain exact behaviour-bound JIDs')
         policy_file = cfg.get('policy_file')

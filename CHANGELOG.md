@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accept legacy numeric-hyphen-numeric group JIDs in chat policies, API reads and OpenClaw receiver scope/processing validation.
+
 ## 0.4.2 — 2026-12-07
 
 - Add configurable, ledger-confirmed OpenClaw processing retention with compact replay protection.

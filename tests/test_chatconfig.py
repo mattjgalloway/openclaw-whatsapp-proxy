@@ -37,3 +37,11 @@ class ChatConfigTests(unittest.TestCase):
     def test_missing_file_has_no_env_list_fallback(self):
         for env in ({'CHATS_FILE':''}, {'CHATS_FILE':'/nonexistent', 'ALLOWED_CHATS':CHAT, 'PUSH_CHATS':CHAT}):
             with self.assertRaises(ValueError): load_chats(env)
+
+    def test_legacy_group_jids_and_domain_specific_validation(self):
+        for jid in ('15550000001-1234567890@g.us', '120363000000001@g.us'):
+            rows = self.load('chats:\n- jid: "'+jid+'"\n  push: true\n')
+            self.assertEqual(rows[0]['jid'], jid)
+        for jid in ('1-2@s.whatsapp.net', '1-2@lid', '-1@g.us', '1-@g.us', '1-2-3@g.us'):
+            with self.subTest(jid=jid), self.assertRaises(ValueError):
+                self.load('chats:\n- jid: "'+jid+'"\n')

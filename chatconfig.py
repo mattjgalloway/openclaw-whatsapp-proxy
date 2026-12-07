@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import yaml
 
-JID = re.compile(r"[0-9]+@(s\.whatsapp\.net|g\.us|lid)\Z")
+JID = re.compile(r"(?:[0-9]+@(s\.whatsapp\.net|lid)|[0-9]+(?:-[0-9]+)?@g\.us)\Z")
 
 class StrictLoader(yaml.SafeLoader):
     def compose_node(self, parent, index):
