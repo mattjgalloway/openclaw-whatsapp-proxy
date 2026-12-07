@@ -26,14 +26,14 @@ This tags the local build with the image reference in compose.yaml, so the same 
 
 ## Pair, configure, start
 
-Create the required private policy file before any Compose command (`chats.yaml` is bind-mounted):
+For a fresh installation, create the required private policy file beside compose.yaml before any Compose command (`chats.yaml` is bind-mounted):
 
 ```sh
 printf 'chats: []\n' > chats.yaml
 chmod 644 chats.yaml
 ```
 
-Then pair privately in your terminal:
+Do not overwrite an existing chats.yaml. Then pair privately in your terminal:
 
 ```sh
 docker compose run --rm reader pair

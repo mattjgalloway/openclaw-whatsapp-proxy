@@ -16,7 +16,7 @@ For a fresh installation, run from the checkout:
 cp .env.example .env
 ```
 
-Do not overwrite an existing .env. Set DATA_DIR to a dedicated private directory on the Docker host, and choose BIND_IP/PORT. Create a private `chats.yaml` containing `chats: []` before Compose commands (required bind), and leave OPENCLAW_HOOK_URL empty. Then:
+Do not overwrite an existing .env. Set DATA_DIR to a dedicated private directory on the Docker host, and choose BIND_IP/PORT. Create a private `chats.yaml` beside compose.yaml containing `chats: []` before Compose commands (required bind); make it readable by container UID10001 (e.g. chmod644 on the file), and never overwrite an existing chat policy, and leave OPENCLAW_HOOK_URL empty. Then:
 
 ```sh
 docker compose pull

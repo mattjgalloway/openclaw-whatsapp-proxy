@@ -1,4 +1,4 @@
-# Copy to private chats.yaml; listing grants search access. Restart after edits.
+# Copy to private chats.yaml; listing grants search access. Recreate the container after edits.
 chats:
   # Example community announcement subgroup, not the community parent.
   - name: Example announcements
