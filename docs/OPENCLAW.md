@@ -9,7 +9,9 @@ This document describes the integration contract, not a preconfigured account. C
 3. Optional forwarding consumes that inbox in bounded pages, filters PUSH_CHATS, waits PUSH_INTERVAL_SECONDS between attempts and submits at most one reference batch/window to a configured HTTPS receiver.
 4. The receiver decides whether to start model processing. HTTP ingress itself need not consume tokens.
 
-Current sender batching is deliberately recipient-neutral: it limits requests/model admissions without requiring OpenClaw and works with other hook receivers. A five-minute window caps attempts per instance, not a global cap across instances. Empty push scope produces no turn. Backlog can delay messages; errors retry next window and may duplicate accepted work.
+The sender defaults to a short one-minute transport batch to absorb bursts. OpenClaw can apply household-specific filtering or longer aggregation independently; longer aggregation needs the durable queue/worker described below, which is not yet shipped. With the simple example mapping each admitted sender batch still starts a turn.
+
+Current sender batching is deliberately recipient-neutral: it limits requests/model admissions without requiring OpenClaw and works with other hook receivers. A one-minute window caps attempts per instance, not a global cap across instances. Empty push scope produces no turn. Backlog can delay messages; errors retry next window and may duplicate accepted work.
 
 ## Hooks do not inherently imply a model turn
 

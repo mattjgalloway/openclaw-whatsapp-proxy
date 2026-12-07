@@ -41,7 +41,7 @@ def request(url, token, body=None):
 
 def settings(env):
     from service import JID
-    interval = int(env.get('PUSH_INTERVAL_SECONDS', '300'))
+    interval = int(env.get('PUSH_INTERVAL_SECONDS', '60'))
     if not 60 <= interval <= 86400:
         raise ValueError('PUSH_INTERVAL_SECONDS must be 60..86400')
     exposed = {j.strip() for j in env.get('ALLOWED_CHATS','').split(',') if j.strip()}

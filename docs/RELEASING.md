@@ -7,15 +7,16 @@ No release/image publication is performed just by preparing these files. CI on p
 3. Verify the documented operator checks, including restart/recovery, scope exclusion and phone read-state. Record what remains unverified; do not infer payload membership only from completion timing.
 4. Create/push a version tag pointing at the reviewed commit and publish a matching stable GitHub release, e.g. `v0.1.0`. This is the publication action; it will push `ghcr.io/<owner>/<repo>:0.1.0` if the workflow passes. No personal PAT is needed by the workflow.
 5. Verify the workflow result and image digest; make the GHCR package public if anonymous pulls are intended (repository visibility alone is not a guarantee). Test pulling from the deployment host before switching it.
-6. Set `IMAGE=ghcr.io/<owner>/<repo>:0.1.0` (prefer the observed digest for immutable deployment). Run `docker compose -f compose.ghcr.yaml config --quiet` and `docker compose -f compose.ghcr.yaml up -d`. Preserve the existing Compose project name, absolute DATA_DIR, .env and private data. Stop an older differently named stack first; never run two writers against one store. No re-pairing should be needed while the linked session remains valid.
+6. Set the literal `image:` in compose.yaml to the verified published version (or observed digest for immutable deployment). The planned initial reference is `ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.1.0`. Run `docker compose config --quiet`, `docker compose pull` and `docker compose up -d`. Preserve the existing Compose project name, absolute DATA_DIR, .env and private data. Stop an older differently named stack first; never run two writers against one store. No re-pairing should be needed while the linked session remains valid.
 7. Validate readiness/scoped reads and push. Roll back using the previous known image/source only after considering schema compatibility and a stopped-stack backup; do not blindly downgrade a migrated archive.
 
 ## Dockhand
 
-A released image lets Dockhand use pull-only `compose.ghcr.yaml` and an absolute data bind without the source build context. Before a release exists, use the local build Compose file with the full checkout. Dockhand adoption/Git-backed stack paths and private bind access must be checked for the installed version; retain existing project/data identity during handover.
+A released image lets Dockhand use pull-only `compose.yaml` and an absolute data bind without the source build context. Before a release exists, use the full checkout and explicit compose.build.yaml overlay on compose.yaml. Dockhand adoption/Git-backed stack paths and private bind access must be checked for the installed version; retain existing project/data identity during handover.
 
 ## Updates
 
 Update the wacli commit/base-image pins deliberately and review upstream migrations/CLI/webhook changes. Rerun unit/HTTP tests, synthetic Docker smoke and live operator acceptance as appropriate. Alpine package dependencies are not fully version-locked. Supply-chain provenance/SBOM, automated dependency scanning and multi-architecture builds are future work, not supplied guarantees.
 
 Official workflow reference: https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images . This project uses native Docker CLI commands after a pinned checkout action to keep the initial workflow small.
+

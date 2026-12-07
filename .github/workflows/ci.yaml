@@ -16,8 +16,10 @@ jobs:
       - name: Unit and HTTP integration tests (no WhatsApp account)
         run: python3 -m unittest discover -s tests -v
       - name: Compose validation
-        run: docker compose config --quiet
+        run: |
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.build.yaml config --quiet
       - name: Build pinned wacli and application
-        run: docker compose build
+        run: docker compose -f compose.yaml -f compose.build.yaml build
       - name: Real CLI synthetic live-WAL smoke test
-        run: docker compose run --rm reader smoke
+        run: docker compose -f compose.yaml -f compose.build.yaml run --rm reader smoke

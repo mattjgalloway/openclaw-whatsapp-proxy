@@ -1,0 +1,7 @@
+# Development only: overlay on compose.yaml; never auto-loaded.
+# docker compose -f compose.yaml -f compose.build.yaml build
+services:
+  reader:
+    image: whatsapp-reader:local
+    build: .
+    pull_policy: never

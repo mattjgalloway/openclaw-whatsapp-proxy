@@ -9,7 +9,7 @@ A='15550000001@s.whatsapp.net'
 B='15550000002@s.whatsapp.net'
 class BridgeTests(unittest.TestCase):
     def test_interval_and_scope(self):
-        self.assertEqual(settings({}), (300,set()))
+        self.assertEqual(settings({}), (60,set()))
         self.assertEqual(settings({'ALLOWED_CHATS':A+','+B,'PUSH_CHATS':A,'PUSH_INTERVAL_SECONDS':'60'}),(60,{A}))
         for env in ({'PUSH_INTERVAL_SECONDS':'1'},{'PUSH_CHATS':A},{'ALLOWED_CHATS':A,'PUSH_CHATS':'*'}):
             with self.assertRaises(ValueError):settings(env)

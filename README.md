@@ -4,16 +4,25 @@ One container: wacli receives messages, a small authenticated API queries wacli 
 
 **Early-stage, unofficial integration.** Not affiliated with WhatsApp/Meta or an official OpenClaw project. Built on [wacli](https://github.com/openclaw/wacli), which uses an unofficial WhatsApp protocol. Account restrictions are possible. Synthetic Docker/CLI reads and live scoped reads/silent hook runs have been exercised on one deployment; this is not comprehensive account, security or recovery validation. Phone read-state behaviour and exact multi-message batch correlation still require operator checks. No GHCR release is available until a maintainer publishes one. `whatsapp-reader:local` is built from the included Dockerfile (pinned wacli source and base images; Alpine packages are not fully locked).
 
-## Build and synthetic test
+## Pull and synthetic test
 
-Docker Compose v2 is required. Run in this directory:
+Docker Compose v2 is required. The default Compose file uses the literal versioned image `ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.1.0`; it does not build source. That tag is the planned first release, not a claim it is already published. Until it exists, use the source-build option below.
 
 ```sh
-docker compose build
+docker compose pull
 docker compose run --rm reader smoke
 ```
 
-No Python install, manual secret creation or real WhatsApp account required on the host. The synthetic test uses temporary fake messages, verifies the real CLI can read a live WAL and new writer commits without copying, checks archive bytes remain unchanged by reads and checks read-only mode refuses sending. Expected final line starts `PASS`. Run this test on your Docker host before pairing.
+The synthetic smoke test needs no WhatsApp account and verifies real CLI live-WAL reads, unchanged archive bytes and send refusal. Run it before pairing.
+
+### Building from source (development / before first release)
+
+```sh
+docker compose -f compose.yaml -f compose.build.yaml build
+docker compose -f compose.yaml -f compose.build.yaml run --rm reader smoke
+```
+
+For a source deployment, use both `-f` arguments on **every** subsequent Compose command in this guide (pair, chats, up, exec, logs and stop), so it continues using the local image rather than the default GHCR image. CI uses the same explicit overlay.
 
 ## Pair, configure, start
 
@@ -84,13 +93,13 @@ wacli signs its loopback webhook with the automatically generated `/data/webhook
 
 ## Optional silent OpenClaw push
 
-Leave OPENCLAW_HOOK_URL empty initially. `PUSH_CHATS` is a separate comma-separated subset of ALLOWED_CHATS; empty means no wakeups. `PUSH_INTERVAL_SECONDS` defaults to300 (five minutes), configurable60..86400. The bridge waits a full interval even on restart, examines at most100 queued references and triggers at most one turn per window. Search-only events are skipped permanently by this push cursor; adding a chat later does not replay skipped events. No matching events means no model call. Backlogs drain one page/window, so high volume can cause latency. Each instance has its own rate bound. Retries after uncertain acceptance may duplicate a batch; this is not an exactly-once guarantee. Once a restricted reachable OpenClaw agent hook is configured, place its token in `DATA_DIR/hook_token` (UID10001, mode0600), set OPENCLAW_HOOK_URL to its private fixed mapped hook endpoint (for example `/hooks/whatsapp`), then recreate the container with `docker compose up -d`.
+Leave OPENCLAW_HOOK_URL empty initially. `PUSH_CHATS` is a separate comma-separated subset of ALLOWED_CHATS; empty means no wakeups. `PUSH_INTERVAL_SECONDS` defaults to60 (one minute), configurable60..86400. The bridge waits a full interval even on restart, examines at most100 queued references and triggers at most one turn per window. Search-only events are skipped permanently by this push cursor; adding a chat later does not replay skipped events. No matching events means no model call. Backlogs drain one page/window, so high volume can cause latency. Each instance has its own rate bound. Retries after uncertain acceptance may duplicate a batch; this is not an exactly-once guarantee. Once a restricted reachable OpenClaw agent hook is configured, place its token in `DATA_DIR/hook_token` (UID10001, mode0600), set OPENCLAW_HOOK_URL to its private fixed mapped hook endpoint (for example `/hooks/whatsapp`), then recreate the container with `docker compose up -d`.
 
 The same container runs the forwarding worker; no extra Compose overlay/service. It sends content-free event-reference batches with `deliver:false` and asks for silent handling. Hook schema, agent restrictions/routing and actual silence require operator verification against the installed OpenClaw version. No OpenClaw config is modified automatically. Acceptance is at-least-once; crashes can duplicate a batch, and HTTP acceptance is not an agent-processing acknowledgement. Your agent still needs the reader URL/API token to fetch content.
 
 ## Dockhand / reusable distribution
 
-Dockhand can use this Compose file with its Dockerfile/source in the same Git-backed build context and **Build images** enabled. A pasted YAML alone cannot build source files that are missing. Relative bind paths must resolve on the actual Docker host; choose an absolute DATA_DIR in Dockhand if needed. Pairing requires an interactive terminal, not a noninteractive deployment log. Use `compose.ghcr.yaml` for pull-only deployment once a versioned image exists; until then build locally. See [release instructions](docs/RELEASING.md).
+Dockhand can use the default Compose file without a source build context once its image tag is published and pullable. Choose an absolute DATA_DIR on the actual Docker host. Pairing requires a private interactive terminal. Before the first release, use the source checkout and explicit build overlay. See [release instructions](docs/RELEASING.md).
 
 ## Boundaries and remaining checks
 
@@ -112,15 +121,15 @@ python3 -m unittest discover -s tests -v
 
 ## Updates and operational logging
 
-Keep your existing .env and private data directory. Replace application source with the new bundle, then:
+Keep your existing .env and private data directory. Choose the reviewed published version in compose.yaml, then:
 
 ```sh
-docker compose build
+docker compose pull
 docker compose up -d
 docker compose logs --tail=50 -f reader
 ```
 
-Dockhand shows the same container stdout logs. Expect api_ready, reconciliation_ready, bridge_ready with interval/chat count, batch_submitting/accepted with counts, and hook_response with HTTP status and optional run_id. A retry logs bridge_retry without exception text. Detailed host diagnostics must still avoid dumping messages or credentials. The content-free batch_id also travels in the hook payload/message for correlation; it is not an authentication credential or an exactly-once mechanism.
+Compose leaves the logging driver/rotation to the Docker daemon configuration; the removed logging section was only a per-container rotation override, not required for stdout logs. Dockhand shows the same container stdout logs. Expect api_ready, reconciliation_ready, bridge_ready with interval/chat count, batch_submitting/accepted with counts, and hook_response with HTTP status and optional run_id. A retry logs bridge_retry without exception text. Detailed host diagnostics must still avoid dumping messages or credentials. The content-free batch_id also travels in the hook payload/message for correlation; it is not an authentication credential or an exactly-once mechanism.
 
 ## Licence and development
 
