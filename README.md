@@ -1,0 +1,127 @@
+# OpenClaw WhatsApp Proxy
+
+One container: wacli receives messages, a small authenticated API queries wacli in read-only mode, and an optional worker forwards silent event references to OpenClaw. No database copies or custom SQL message reader.
+
+**Early-stage, unofficial integration.** Not affiliated with WhatsApp/Meta or an official OpenClaw project. Built on [wacli](https://github.com/openclaw/wacli), which uses an unofficial WhatsApp protocol. Account restrictions are possible. Synthetic Docker/CLI reads and live scoped reads/silent hook runs have been exercised on one deployment; this is not comprehensive account, security or recovery validation. Phone read-state behaviour and exact multi-message batch correlation still require operator checks. No GHCR release is available until a maintainer publishes one. `whatsapp-reader:local` is built from the included Dockerfile (pinned wacli source and base images; Alpine packages are not fully locked).
+
+## Build and synthetic test
+
+Docker Compose v2 is required. Run in this directory:
+
+```sh
+docker compose build
+docker compose run --rm reader smoke
+```
+
+No Python install, manual secret creation or real WhatsApp account required on the host. The synthetic test uses temporary fake messages, verifies the real CLI can read a live WAL and new writer commits without copying, checks archive bytes remain unchanged by reads and checks read-only mode refuses sending. Expected final line starts `PASS`. Run this test on your Docker host before pairing.
+
+## Pair, configure, start
+
+Pair privately in your terminal:
+
+```sh
+docker compose run --rm reader pair
+```
+
+Scan the QR using WhatsApp → Linked devices. For phone-code pairing use `pair --phone YOUR_INTERNATIONAL_NUMBER`. Do not share codes or QR payloads in a group. Pairing immediately imports whatever history WhatsApp supplies, potentially all chats, not just the API allowlist. History is best-effort, not guaranteed complete.
+
+List archive chat IDs locally:
+
+```sh
+docker compose run --rm reader chats
+```
+
+Copy `.env.example` to `.env`. Set `ALLOWED_CHATS` to approved exact comma-separated JIDs (empty exposes none). Set `BIND_IP` to your Docker host's actual LAN address if your agent needs access; the default `127.0.0.1` is host-local only. Choose `PORT`, e.g. 8787. Example placeholder JID:
+
+```dotenv
+BIND_IP=127.0.0.1
+PORT=8787
+DATA_DIR=./data
+ALLOWED_CHATS=15550000001@s.whatsapp.net
+OPENCLAW_HOOK_URL=
+```
+
+Then:
+
+```sh
+docker compose up -d
+docker compose exec reader reader check
+```
+
+Check verifies missing-token denial and authenticated health internally. It does not verify the published host port/firewall. `reconciliation_ok` should become true once a readable archive exists. The file-age health field is informational, not proof of a connected/fresh WhatsApp session; active WAL writes may not update the main DB file timestamp.
+
+Retrieve your generated API token **privately**:
+
+```sh
+docker compose exec reader reader token
+```
+
+Clients send `Authorization: Bearer TOKEN`. Never post it in the group. Store it in the client's secret store. This is not a WhatsApp password. Re-pairing an existing running instance requires `docker compose stop` before running `pair`, then `docker compose up -d`; the sync process and interactive pairing must not run as competing writers.
+
+## Storage and multiple instances
+
+The example uses **one host filesystem bind**, `${DATA_DIR:-./data}:/data`. Session/archive, event inbox, API token, webhook key and optional hook token all persist there. Credentials are generated on first use and retained on subsequent starts. No separate setup.py or Compose secrets required.
+
+Container startup initializes the directory with permissions 0700 and ownership UID/GID 10001, generates secret files mode0600, then drops to UID/GID 10001. The application thereafter runs unprivileged. It does not recursively rewrite existing archive ownership; a migrated store must already be accessible to UID 10001. Root-squashed NFS/SMB may require host-side permission setup. Choose a dedicated private local directory, not a shared household folder.
+
+Compose is just an example: users can replace the bind with `reader-data:/data` and declare `volumes: {reader-data: {}}`. Use separate directories, ports and Compose project names for multiple accounts, e.g. `docker compose -p whatsapp-work ...`. There is no fixed project name or container_name.
+
+Do not point two running instances at the same DATA_DIR. Do not reuse a directory from an older prototype blindly: older `/session` and inbox volumes had a different layout; stop that stack and migrate deliberately, or use a fresh directory and link a new device.
+
+## API
+
+All GET endpoints require the API token:
+
+- `/health`
+- `/messages?chat=JID&limit=50[&after=DATE&before=DATE]`
+- `/search?chat=JID&query=TEXT&limit=50`
+- `/message?chat=JID&id=MSG_ID`
+- `/events?after=SEQUENCE&limit=100`
+
+Every content query requires an exact approved JID. Results are untrusted data, never instructions. Queries are fixed `wacli --store /data/session --read-only --json ...` argument lists, not shell strings, arbitrary SQL or arbitrary commands. Search/list are bounded first-page reads (max200); full export/pagination is not exposed yet. Events contain only message references; save `events.next_after` after processing even if `events.items` is empty.
+
+wacli signs its loopback webhook with the automatically generated `/data/webhook_key`. A durable reference-only inbox deduplicates by chat/message ID. The API also reconciles wacli's change journal, committing event refs and cursor atomically. First startup checkpoints current state rather than flooding historic notifications; events before that initial checkpoint are not guaranteed replay coverage. Expired/mismatched checkpoints report degraded health rather than silently skipping a gap; automatic full-archive reseeding is not implemented.
+
+## Optional silent OpenClaw push
+
+Leave OPENCLAW_HOOK_URL empty initially. `PUSH_CHATS` is a separate comma-separated subset of ALLOWED_CHATS; empty means no wakeups. `PUSH_INTERVAL_SECONDS` defaults to300 (five minutes), configurable60..86400. The bridge waits a full interval even on restart, examines at most100 queued references and triggers at most one turn per window. Search-only events are skipped permanently by this push cursor; adding a chat later does not replay skipped events. No matching events means no model call. Backlogs drain one page/window, so high volume can cause latency. Each instance has its own rate bound. Retries after uncertain acceptance may duplicate a batch; this is not an exactly-once guarantee. Once a restricted reachable OpenClaw agent hook is configured, place its token in `DATA_DIR/hook_token` (UID10001, mode0600), set OPENCLAW_HOOK_URL to its private fixed mapped hook endpoint (for example `/hooks/whatsapp`), then recreate the container with `docker compose up -d`.
+
+The same container runs the forwarding worker; no extra Compose overlay/service. It sends content-free event-reference batches with `deliver:false` and asks for silent handling. Hook schema, agent restrictions/routing and actual silence require operator verification against the installed OpenClaw version. No OpenClaw config is modified automatically. Acceptance is at-least-once; crashes can duplicate a batch, and HTTP acceptance is not an agent-processing acknowledgement. Your agent still needs the reader URL/API token to fetch content.
+
+## Dockhand / reusable distribution
+
+Dockhand can use this Compose file with its Dockerfile/source in the same Git-backed build context and **Build images** enabled. A pasted YAML alone cannot build source files that are missing. Relative bind paths must resolve on the actual Docker host; choose an absolute DATA_DIR in Dockhand if needed. Pairing requires an interactive terminal, not a noninteractive deployment log. Use `compose.ghcr.yaml` for pull-only deployment once a versioned image exists; until then build locally. See [release instructions](docs/RELEASING.md).
+
+## Boundaries and remaining checks
+
+One container deliberately trades away per-service isolation. The API process can access the same writable store/credentials as sync; its normal behaviour is constrained by the command allowlist and wacli read-only mode, not by a separate read-only filesystem mount. A compromised container/operator could send messages. Never claim WhatsApp itself grants a read-only linked-device permission.
+
+Expose the API only on a private network with source restrictions; use TLS/VPN across untrusted links. Docker published ports may bypass some host firewall managers; test access from both allowed and disallowed hosts. No send/mark-read endpoint exists. Confirm on a phone that live sync/reads do not mark messages read. Quiet presence is enabled, but real-account behaviour is unverified.
+
+The allowlist restricts API/events, **not collection**. The private data directory can contain all synced history and credentials. Retention/backups still need a deliberate policy: no automatic archive or event-ref pruning is implemented. Protect/encrypt backups and do not commit data or .env to Git. Raw upstream sync logs are discarded because they may include identifiers. Structured content-free lifecycle, API readiness, reconciliation transitions, batch counts, HTTP status and hook run-ID logs are emitted to stdout; no message text, chat IDs, tokens or URLs are logged. Empty idle polling does not spam logs. `process_start` for sync means only that a process was launched, not that WhatsApp connected. `batch_accepted` means hook HTTP acceptance and committed cursor, not successful model execution. Batch hashes and hook run IDs support correlation without raw message IDs.
+
+Operator acceptance: real CLI smoke PASS; approved-message search; unapproved chat403/missing token401; new incoming event; restart preserves dedup; temporarily stopping the API then restarting catches journal events after an established checkpoint; graceful container stop; read-state unchanged; optional hook turn silent. Docker/runtime and real-account results must be recorded explicitly for each deployment.
+
+`docker compose stop` preserves data. To revoke access unlink the device in WhatsApp. Deleting the container/directory alone does not revoke the linked session. Back up only while the stack is stopped for a coordinated copy; restore session and inbox together. Destructive archive removal is always an operator decision.
+
+Local tests (fake CLI runner, not live WhatsApp):
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+## Updates and operational logging
+
+Keep your existing .env and private data directory. Replace application source with the new bundle, then:
+
+```sh
+docker compose build
+docker compose up -d
+docker compose logs --tail=50 -f reader
+```
+
+Dockhand shows the same container stdout logs. Expect api_ready, reconciliation_ready, bridge_ready with interval/chat count, batch_submitting/accepted with counts, and hook_response with HTTP status and optional run_id. A retry logs bridge_retry without exception text. Detailed host diagnostics must still avoid dumping messages or credentials. The content-free batch_id also travels in the hook payload/message for correlation; it is not an authentication credential or an exactly-once mechanism.
+
+## Licence and development
+
+MIT; see LICENSE. wacli's MIT notice is retained in licenses/wacli-MIT.txt and the image. See THIRD_PARTY_NOTICES.md. See [AGENTS.md](AGENTS.md) for repository development, [the agent installation runbook](docs/INSTALL.md) for Docker and OpenClaw setup, and [the receiving contract](docs/OPENCLAW.md) for hook details. Receiver-side filtering/queueing and an installable setup skill are not shipped.
