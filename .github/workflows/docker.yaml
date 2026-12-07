@@ -4,16 +4,14 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ["v*.*.*"]
   workflow_dispatch:
-  release:
-    types: [published]
 
 permissions:
   contents: read
 
 jobs:
   build:
-    if: github.event_name != 'release' || !github.event.release.prerelease
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -25,9 +23,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Validate stable release version
-        if: github.event_name == 'release'
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.ref_name }}
         shell: bash
         run: |
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Expected vX.Y.Z stable release'; exit 1; }
@@ -45,8 +43,8 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           flavor: latest=false
           tags: |
-            type=semver,pattern={{version}},enable=${{ github.event_name == 'release' }}
-            type=raw,value=test,enable=${{ github.event_name != 'release' }}
+            type=semver,pattern={{version}},enable=${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
+            type=raw,value=test,enable=${{ github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/') }}
           labels: |
             org.opencontainers.image.licenses=MIT
       - name: Build and load image for testing (linux/amd64)
@@ -70,7 +68,7 @@ jobs:
             --tmpfs /data:rw,nosuid,size=64m --tmpfs /tmp:rw,noexec,nosuid,size=32m \
             "$TEST_IMAGE" smoke
       - name: Log in to GitHub Container Registry
-        if: github.event_name == 'release'
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -78,7 +76,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       # Push the loaded, tested image directly: do not rebuild after the smoke test.
       - name: Publish tested version
-        if: github.event_name == 'release'
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         env:
           TEST_IMAGE: ${{ steps.meta.outputs.tags }}
         run: docker push "$TEST_IMAGE"

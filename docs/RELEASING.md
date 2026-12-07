@@ -1,14 +1,25 @@
 # Maintainer release checklist
 
-No release/image publication is performed just by preparing these files. CI on main pushes/PRs tests/builds only. Manual workflow runs also test/build without publishing. Publishing a **non-prerelease GitHub release** tagged `vX.Y.Z` triggers the GHCR workflow, after its own tests and real CLI smoke succeed. Initial support is **linux/amd64 only**, not ARM/multi-platform. No `latest` tag is published.
+No release/image publication is performed just by preparing these files. CI on main pushes/PRs tests/builds only. Manual workflow runs also test/build without publishing. Pushing a stable version tag `vX.Y.Z` triggers the GHCR workflow, after its own tests and real CLI smoke succeed. Initial support is **linux/amd64 only**, not ARM/multi-platform. No `latest` tag is published.
 
 1. Review code, licence/notices, example configuration and security limitations. Ensure no private account data, local .env, tokens or host-specific config is tracked.
 2. Push reviewed source yourself and allow CI to pass. Check GitHub Actions/Packages permissions permit GITHUB_TOKEN package writes. Workflows use GitHub-hosted runners; never run untrusted PR code on a privileged self-hosted runner.
 3. Verify the documented operator checks, including restart/recovery, scope exclusion and phone read-state. Record what remains unverified; do not infer payload membership only from completion timing.
-4. Create/push a version tag pointing at the reviewed commit and publish a matching stable GitHub release, e.g. `v0.1.0`. This is the publication action; it will push `ghcr.io/<owner>/<repo>:0.1.0` if the workflow passes. No personal PAT is needed by the workflow.
+4. Create/push a stable version tag pointing at the reviewed commit, e.g. `v0.1.0`. No GitHub release page is required. This is the publication action; it will push `ghcr.io/<owner>/<repo>:0.1.0` if the workflow passes. No personal PAT is needed by the workflow.
 5. Verify the workflow result and image digest; make the GHCR package public if anonymous pulls are intended (repository visibility alone is not a guarantee). Test pulling from the deployment host before switching it.
 6. Set the literal `image:` in compose.yaml to the verified published version (or observed digest for immutable deployment). The planned initial reference is `ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.1.0`. Run `docker compose config --quiet`, `docker compose pull` and `docker compose up -d`. Preserve the existing Compose project name, absolute DATA_DIR, .env and private data. Stop an older differently named stack first; never run two writers against one store. No re-pairing should be needed while the linked session remains valid.
 7. Validate readiness/scoped reads and push. Roll back using the previous known image/source only after considering schema compatibility and a stopped-stack backup; do not blindly downgrade a migrated archive.
+
+## Tagging a release
+
+After pushing the reviewed main commit (including the tag-trigger workflow) and checking CI:
+
+```sh
+git tag -a v0.1.0 -m "Release v0.1.0"
+git push origin v0.1.0
+```
+
+Tags must use `vX.Y.Z` with numeric components. Matching prerelease/malformed tags fail validation before build/publication. Branch pushes, PRs and manual runs never log in or publish, even if a manual run selects a tag. A GitHub release page is optional and does not trigger another build. Do not move an already published version tag; use a new version for changes.
 
 ## Dockhand
 
@@ -18,7 +29,7 @@ A released image lets Dockhand use pull-only `compose.yaml` and an absolute data
 
 Update the wacli commit/base-image pins deliberately and review upstream migrations/CLI/webhook changes. Rerun unit/HTTP tests, synthetic Docker smoke and live operator acceptance as appropriate. Alpine package dependencies are not fully version-locked. Supply-chain provenance/SBOM, automated dependency scanning and multi-architecture builds are future work, not supplied guarantees.
 
-Official workflow reference: https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images . Python CI and Docker validation are separate workflows. The Docker workflow uses checkout, Buildx, metadata and build/push actions to build and load the image, then runs the real CLI smoke test. Only a stable published release enables the login action and pushes that exact loaded image with Docker CLI; it does not rebuild after testing. Python tests are repeated in the Docker workflow so publication cannot bypass them. No main/PR/manual run publishes images, and no latest tag is produced.
+Official workflow reference: https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images . Python CI and Docker validation are separate workflows. The Docker workflow uses checkout, Buildx, metadata and build/push actions to build and load the image, then runs the real CLI smoke test. Only a stable version-tag push enables the login action and pushes that exact loaded image with Docker CLI; it does not rebuild after testing. Python tests are repeated in the Docker workflow so publication cannot bypass them. No main/PR/manual run publishes images, and no latest tag is produced.
 
 
 ## wacli dependency policy
