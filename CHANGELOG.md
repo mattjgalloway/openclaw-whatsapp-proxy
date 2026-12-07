@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-07
+
 - Authenticated chat-scoped attachment downloads, bounded temporary storage/concurrency, read-only media access and safe agent-consumer guidance.
 
 ## 0.3.0 — 2026-12-07
