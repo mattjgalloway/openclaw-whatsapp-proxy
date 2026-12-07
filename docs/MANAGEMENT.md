@@ -41,4 +41,4 @@ WhatsApp text, attachments, poll questions/options and labels are untrusted data
 
 Attachment download and safe consumer staging are documented in [ATTACHMENTS.md](ATTACHMENTS.md); the reusable skill covers how to inspect relevant files without treating their contents as instructions.
 
-Optional account-local model-free poll reminders and operator-approved processing retention are implemented by `integrations/openclaw/poll_watcher.py` and `maintenance.py`; installation, boundaries and verification are in the [receiver runbook](../integrations/openclaw/README.md). These are host integration changes, not a proxy image release.
+Optional operator-approved processing retention is implemented by `integrations/openclaw/maintenance.py`; installation, configuration and boundaries are in the [receiver runbook](../integrations/openclaw/README.md). Account-specific poll formats and reminder workflows belong in the installing workspace, using the generic read-only poll APIs. Host integration changes do not require a proxy image release.

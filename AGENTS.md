@@ -55,3 +55,7 @@ Deployment configuration belongs outside Git. No deployment/admin access is assu
 ## Reusable management skill
 
 Maintain `skills/whatsapp-reader/SKILL.md` as generic reusable procedure. Permanent private account context belongs under the installing workspace's `memory/integrations/whatsapp/<account>/`; never copy operator state into this repository. See docs/MANAGEMENT.md. A saved behaviour policy is not active until the actual processor loads it and execution is verified.
+
+## Public/private workflow boundary
+
+Only generally reusable proxy/integration code belongs here. Configurable IDs alone do not make a household-specific workflow generic: team-poll text formats, school/football rules, chosen reminder days and household delivery behaviour belong in the operator workspace. Keep generic APIs, receiver contracts and configurable retention here; private workflow scripts/tests/state/docs stay outside this repository.
