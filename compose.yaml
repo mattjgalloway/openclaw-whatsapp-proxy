@@ -4,6 +4,12 @@ services:
   reader:
     image: ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.2.1
     restart: unless-stopped
+    # Bound Docker-captured stdout/stderr independently of application state.
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
     read_only: true
     cap_drop: [ALL]
     # Startup initializes ownership of the bind, then drops to UID/GID 10001.

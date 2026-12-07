@@ -5,5 +5,6 @@
   "dispatch_url": "http://127.0.0.1:18789/hooks/agent",
   "hook_token_env_name": "WHATSAPP_PROXY_HOOK_TOKEN_ACCOUNT",
   "scope_url": "http://127.0.0.1:8787/chats",
-  "api_token_env_name": "WHATSAPP_PROXY_API_TOKEN_ACCOUNT"
+  "api_token_env_name": "WHATSAPP_PROXY_API_TOKEN_ACCOUNT",
+  "log_path": "/absolute/private/logs/receiver.log"
 }

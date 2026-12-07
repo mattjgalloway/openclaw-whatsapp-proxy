@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Cap Docker logs and rotate receiver logs internally; document remaining state/archive retention boundaries.
+- Strengthen untrusted-content instructions against administrative/configuration/file changes, with explicit hard-isolation limitations.
+
 - Optional receiver discussion quiet/max-wait batching and trusted policy-file dispatch, with behaviour-bound chat selection.
 
 - Authenticated, chat-scoped read-only poll listing/results API; local vote coverage is explicitly best-effort.

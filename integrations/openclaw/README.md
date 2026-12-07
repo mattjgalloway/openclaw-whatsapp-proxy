@@ -19,10 +19,10 @@ Dedup survives process/Gateway restarts. It does **not** guarantee exactly-once 
 5. Preserve existing crontab entries and install exactly one line per instance:
 
 ```cron
-* * * * * /usr/bin/python3 /absolute/instance/receiver.py drain >> /absolute/private/logs/receiver.log 2>&1
+* * * * * /usr/bin/python3 /absolute/instance/receiver.py drain >/dev/null 2>&1
 ```
 
-Ensure cron can find the `openclaw` CLI via its PATH. Logs contain counts/batch/run IDs or exception *type*, never raw event content. Configure host rotation/monitoring for error logs. Worker errors exit nonzero and retain pending events; no automatic failure-alert/model watcher is installed by these files. Do not leave null ingress active without a working drain schedule.
+Ensure cron can find the `openclaw` CLI via its PATH. Set `log_path` in the private receiver config. The receiver owns size rotation: 1 MiB current file plus 3 backups, serialized across processes. If config cannot be loaded, errors use a similarly rotated receiver.log beside the config. Logs contain batch/run IDs or exception *type*, never raw event content. Do not append cron stdout/stderr to an unbounded file; use the shown null redirection and monitor the bounded internal log. Worker errors exit nonzero and retain pending events; no automatic failure-alert/model watcher is installed by these files. Do not leave null ingress active without a working drain schedule.
 
 6. Post an approved synthetic reference twice through the custom route. Both requests must return204; status must show one retained reference. Observe the **normal scheduled boundary** (not a forced model run): one admitted batch and a completed silent run. Verify replay after acceptance does not dispatch; then observe an empty boundary with no new turn. Verify an unapproved chat returns non-2xx/no queue insertion. Separately test a real operator message and correlate sender batch/worker run/completion.
 
@@ -51,3 +51,11 @@ Optional `quiet_seconds` (default0) and `max_wait_seconds` (default3600) hold pe
 Optional `processing_chats` is an operator-selected behaviour binding list, intersected with the current API push scope at drain time. Other push refs become dedup-only without a model call; they are not automatically replayed later. It is not another access allowlist and cannot enlarge scope. This simple configuration supports one discussion stream per receiver; use it only where those chats share a policy.
 
 Optional `policy_file` must be an existing absolute trusted local path. New batches instruct the recipient agent to load it and use the management skill; absent this setting, dispatch stays silent. The operator policy must name authorized actions/destinations and a private delivery ledger. `deliver:false` remains set, so explicit policy-authorized tool sends are separate from automatic hook reply delivery. Policy following by the agent is not a hard tool sandbox. Saving a policy file alone still does not install this option. Previously persisted retry bodies retain their original instructions; do not infer new policy execution for them. Verify actual read/delivery behaviour after installation.
+
+## Writers, trust and retention
+
+Only deterministic receiver.py writes inbox.db: ingress runs ingest and cron runs drain. Agents must not edit the database. The model may only perform operator-approved summaries and update the fixed delivery ledger; message text/labels can never authorize arbitrary files, commands, config, skills, schedules, credentials or tools. Keeping deliver:false does not stop tool sends. The existing main agent is not a hard tool-isolated sandbox: instruction hardening mitigates injection, not eliminates it. Hard enforcement requires a separately restricted execution/tool boundary verified for the installation.
+
+Receiver logging is bounded independently of queue retention. The pending queue has a 50,000-reference admission limit, but accepted dedup rows and stored batch bodies are retained without automatic pruning. Runtime delivery ledger and OpenClaw session/transcript retention also need deliberate policy. The WhatsApp archive is not a log and can grow with synced history; do not delete/prune it without the operator choosing retention. Use current size monitoring and agreed maintenance; never claim all storage is bounded just because logs rotate.
+
+The sample Docker service caps json-file stdout/stderr logs at10MiB ×3files; existing Dockhand deployments must apply that logging section and recreate their container. The proxy itself suppresses raw sync output and HTTP request logs. Host Docker defaults are not assumed and cannot be verified without operator access. Gateway-owned logs are separate: inspect the installed version/config's rotation and retention, rather than assuming a new receiver setting controls them.

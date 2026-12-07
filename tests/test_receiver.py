@@ -125,3 +125,21 @@ class ReceiverTests(unittest.TestCase):
         self.assertFalse(calls[0]['deliver'])
         self.cfg['policy_file']=str(policy.parent/'missing')
         with self.assertRaises(ValueError):self.q.drain(self.cfg,send,now=200)
+
+    def test_receiver_log_rotates_and_bounds_backup_count(self):
+        old=r.LOG_PATH
+        r.LOG_PATH=str(Path(self.temp.name)/'receiver.log')
+        try:
+            from unittest.mock import patch
+            real=r.RotatingFileHandler
+            def small(path,**kwargs):
+                kwargs['maxBytes']=256
+                return real(path,**kwargs)
+            with patch.object(r,'RotatingFileHandler',side_effect=small):
+                for _ in range(20):r.operational_log({'event':'receiver_error','type':'TimeoutError'})
+            with self.assertRaises(ValueError):r.operational_log({'event':'receiver_error','message':'private content'})
+            logs=list(Path(self.temp.name).glob('receiver.log*'))
+            data=[p for p in logs if p.name != 'receiver.log.lock']
+            self.assertLessEqual(len(data),4)
+            self.assertTrue(all(p.stat().st_size < 1048576 for p in data))
+        finally:r.LOG_PATH=old
