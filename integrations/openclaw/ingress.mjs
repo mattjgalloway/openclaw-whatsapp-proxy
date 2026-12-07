@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 const worker = fileURLToPath(new URL('./receiver.py', import.meta.url));
 export default function transform({ payload }) {
   execFileSync('/usr/bin/python3', [worker, 'ingest'], {
-    input: JSON.stringify(payload), timeout: 15000, maxBuffer: 4096,
+    input: JSON.stringify(payload), timeout: 20000, maxBuffer: 4096,
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   return null;

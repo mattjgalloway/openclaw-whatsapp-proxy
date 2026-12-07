@@ -41,6 +41,35 @@ def refs(payload, allowed):
         result.append({'chat': chat, 'message_id': mid})
     return result
 
+def configured_scope(cfg):
+    """Resolve policy from a trusted configured API, never from hook payloads."""
+    if cfg.get('scope_url'):
+        u = urlsplit(cfg['scope_url'])
+        if (u.scheme not in ('http', 'https') or not u.hostname or u.path != '/chats'
+                or u.username or u.password or u.query or u.fragment):
+            raise ValueError('scope_url must be a fixed reader /chats URL')
+        key = subprocess.check_output(['openclaw', 'secrets', 'store', 'get',
+                                      cfg['api_token_env_name'], '--plain'], text=True, timeout=5).strip()
+        req = Request(cfg['scope_url'], headers={'Authorization': 'Bearer ' + key})
+        with build_opener(ProxyHandler({}), NoRedirect()).open(req, timeout=5) as response:
+            raw = response.read(262145)
+        if len(raw) > 262144:
+            raise ValueError('oversize scope response')
+        rows = json.loads(raw)['chats']
+        if not isinstance(rows, list):
+            raise ValueError('invalid scope response')
+        allowed, seen = set(), set()
+        for row in rows:
+            jid = row.get('jid') if isinstance(row, dict) else None
+            if (not isinstance(jid, str) or not re.fullmatch(r'[0-9]+@(s\.whatsapp\.net|g\.us|lid)', jid)
+                    or jid in seen or type(row.get('push')) is not bool):
+                raise ValueError('invalid scope entry')
+            seen.add(jid)
+            if row['push']:
+                allowed.add(jid)
+        return allowed
+    return set(cfg['allowed_chats'])
+
 class Queue:
     def __init__(self, path):
         self.path = Path(path)
@@ -72,7 +101,7 @@ class Queue:
             db.executemany('INSERT OR IGNORE INTO refs(chat,mid) VALUES(?,?)',[(r['chat'],r['message_id']) for r in rows])
             return db.total_changes - before
 
-    def drain(self, cfg, send, now=None):
+    def drain(self, cfg, send, now=None, scope_resolver=None):
         now = int(time.time() if now is None else now)
         interval = int(cfg.get('interval_seconds', 60))
         if not 1 <= interval <= 86400:
@@ -87,6 +116,22 @@ class Queue:
                 last = db.execute("SELECT value FROM kv WHERE key='attempt'").fetchone()
                 if last and now - last[0] < interval:
                     return {'event':'not_due'}
+                # Keep concurrent ingress out of this policy/rebatch snapshot.
+                db.execute('BEGIN IMMEDIATE')
+                pending = db.execute('SELECT chat,mid,batch FROM refs WHERE sent=0').fetchall()
+                # Empty ticks do not fetch policy, retrieve secrets or call models.
+                if not pending:
+                    return {'event':'empty'}
+                if scope_resolver is not None:
+                    allowed = scope_resolver()
+                    revoked = [(chat, mid) for chat, mid, _ in pending if chat not in allowed]
+                    if revoked:
+                        # Retire unsent bodies that contain revoked refs. Preserve still-allowed refs.
+                        affected = {batch for chat, _, batch in pending if chat not in allowed and batch}
+                        for bid in affected:
+                            db.execute('UPDATE batches SET accepted=2 WHERE id=?', (bid,))
+                            db.execute('UPDATE refs SET batch=NULL WHERE batch=? AND sent=0', (bid,))
+                        db.executemany('UPDATE refs SET sent=1 WHERE chat=? AND mid=?', revoked)
                 batch = db.execute('SELECT id,body FROM batches WHERE accepted=0 ORDER BY rowid LIMIT 1').fetchone()
                 if not batch:
                     rows = db.execute('SELECT n,chat,mid FROM refs WHERE sent=0 AND batch IS NULL ORDER BY n LIMIT 100').fetchall()
@@ -120,7 +165,7 @@ def main():
     if args.action=='ingest':
         raw=sys.stdin.buffer.read(262145)
         if len(raw)>262144:raise ValueError('oversize batch')
-        print(json.dumps({'inserted':queue.ingest(refs(json.loads(raw),set(cfg['allowed_chats'])))}))
+        print(json.dumps({'inserted':queue.ingest(refs(json.loads(raw),configured_scope(cfg)))}))
     elif args.action=='status':
         with queue.db() as db:
             print(json.dumps({'pending':db.execute('SELECT count(*) FROM refs WHERE sent=0').fetchone()[0], 'retained':db.execute('SELECT count(*) FROM refs').fetchone()[0]}))
@@ -135,7 +180,7 @@ def main():
             with build_opener(ProxyHandler({}),NoRedirect()).open(req,timeout=25) as r:
                 if r.status!=200:raise ValueError('hook rejected')
                 return json.load(r)
-        result=queue.drain(cfg,send)
+        result=queue.drain(cfg,send,scope_resolver=lambda: configured_scope(cfg))
         if result['event']=='batch_admitted':print(json.dumps(result))
 
 if __name__=='__main__':

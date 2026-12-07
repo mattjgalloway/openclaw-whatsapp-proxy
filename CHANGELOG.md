@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Optional receiver API-policy mode follows proxy push settings without a duplicate allowlist; pending references are revalidated before dispatch.
+
 
 - Optional authoritative YAML chat policy with comments, labels and default-off per-chat push; existing environment scope remains supported.
 - Authenticated `/chats` returns configured policy only, including display labels, without unrestricted archive discovery.
