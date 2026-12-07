@@ -2,7 +2,7 @@
 
 **Requires 0.2.0 or newer; not supported by 0.1.1. Verify image publication before activating.** Keep the running env configuration until then. No live deployment is modified by installing repository files.
 
-**Unreleased simplification:** YAML is now required in source; env-only configuration is removed. Tagged 0.2.0 still supports the older optional-file path. Deploy the next verified image to use the YAML-only behaviour.
+**Since 0.2.1:** YAML is required; env-only configuration is removed. Tagged 0.2.0 supports the older optional-file path. Verify the new image is published before deploying.
 
 ## One source of truth
 

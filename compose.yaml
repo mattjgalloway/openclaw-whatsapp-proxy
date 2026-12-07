@@ -2,7 +2,7 @@
 # Use a distinct Compose project and DATA_DIR/PORT for each instance.
 services:
   reader:
-    image: ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.2.0
+    image: ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.2.1
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
@@ -17,7 +17,12 @@ services:
     volumes:
       - '${DATA_DIR:-./data}:/data'
       # Required YAML policy; create the file before deploying.
-      - './chats.yaml:/config/chats.yaml:ro'
+      - type: bind
+        source: ./chats.yaml
+        target: /config/chats.yaml
+        read_only: true
+        bind:
+          create_host_path: false
     environment:
       CHATS_FILE: /config/chats.yaml
       PUSH_INTERVAL_SECONDS: '${PUSH_INTERVAL_SECONDS:-60}'
