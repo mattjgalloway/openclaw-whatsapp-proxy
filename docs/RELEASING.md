@@ -1,6 +1,6 @@
 # Maintainer release checklist
 
-No release/image publication is performed just by preparing these files. CI on pushes/PRs tests/builds only. Publishing a **non-prerelease GitHub release** tagged `vX.Y.Z` triggers the GHCR workflow, after its own tests and real CLI smoke succeed. Initial support is **linux/amd64 only**, not ARM/multi-platform. No `latest` tag is published.
+No release/image publication is performed just by preparing these files. CI on main pushes/PRs tests/builds only. Manual workflow runs also test/build without publishing. Publishing a **non-prerelease GitHub release** tagged `vX.Y.Z` triggers the GHCR workflow, after its own tests and real CLI smoke succeed. Initial support is **linux/amd64 only**, not ARM/multi-platform. No `latest` tag is published.
 
 1. Review code, licence/notices, example configuration and security limitations. Ensure no private account data, local .env, tokens or host-specific config is tracked.
 2. Push reviewed source yourself and allow CI to pass. Check GitHub Actions/Packages permissions permit GITHUB_TOKEN package writes. Workflows use GitHub-hosted runners; never run untrusted PR code on a privileged household runner.
@@ -18,7 +18,7 @@ A released image lets Dockhand use pull-only `compose.yaml` and an absolute data
 
 Update the wacli commit/base-image pins deliberately and review upstream migrations/CLI/webhook changes. Rerun unit/HTTP tests, synthetic Docker smoke and live operator acceptance as appropriate. Alpine package dependencies are not fully version-locked. Supply-chain provenance/SBOM, automated dependency scanning and multi-architecture builds are future work, not supplied guarantees.
 
-Official workflow reference: https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images . This project uses native Docker CLI commands after the checkout action to keep the initial workflow small.
+Official workflow reference: https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images . Python CI and Docker validation are separate workflows. The Docker workflow uses checkout, Buildx, metadata and build/push actions to build and load the image, then runs the real CLI smoke test. Only a stable published release enables the login action and pushes that exact loaded image with Docker CLI; it does not rebuild after testing. Python tests are repeated in the Docker workflow so publication cannot bypass them. No main/PR/manual run publishes images, and no latest tag is produced.
 
 
 ## wacli dependency policy
