@@ -4,7 +4,7 @@
 
 ## 0.2.1 — 2026-12-07
 
-- Require YAML as the sole chat policy; remove environment chat-list and receiver manual-list fallback. Compose now requires the read-only policy bind and refuses to auto-create a missing source path.
+- Require YAML as the sole chat policy; remove environment chat-list and receiver manual-list fallback. Compose now requires the read-only policy bind; create chats.yaml before deploying.
 
 ## 0.2.0 — 2026-12-07
 

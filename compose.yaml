@@ -17,12 +17,7 @@ services:
     volumes:
       - '${DATA_DIR:-./data}:/data'
       # Required YAML policy; create the file before deploying.
-      - type: bind
-        source: ./chats.yaml
-        target: /config/chats.yaml
-        read_only: true
-        bind:
-          create_host_path: false
+      - './chats.yaml:/config/chats.yaml:ro'
     environment:
       CHATS_FILE: /config/chats.yaml
       PUSH_INTERVAL_SECONDS: '${PUSH_INTERVAL_SECONDS:-60}'
