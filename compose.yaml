@@ -2,7 +2,7 @@
 # Use a distinct Compose project and DATA_DIR/PORT for each instance.
 services:
   reader:
-    image: ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.1.0
+    image: ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.1.1
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]

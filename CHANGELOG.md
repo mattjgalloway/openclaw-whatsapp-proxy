@@ -2,12 +2,16 @@
 
 ## Unreleased
 
+## 0.1.1 — 2026-12-07
+
 - Optional Gateway-host durable receiver queue: model-free ingress, reference deduplication and 60-second scheduled dispatch.
 - Readable local chat discovery with name/JID search, configurable limit and optional JSON output.
 
 - Allow PUSH_INTERVAL_SECONDS from 1 to 86400 seconds while retaining the 60-second default.
 
 - Publish a moving `latest` image alias alongside tested stable version tags; deployment example remains version-pinned.
+
+## 0.1.0 — 2026-12-07
 
 - Single-container wacli sync and authenticated read-only HTTP API.
 - Exact chat exposure allowlist, independent push scope and configurable batching.
@@ -16,4 +20,4 @@
 - Content-free structured lifecycle, reconciliation and batch/hook logs.
 - Synthetic tests, Docker smoke test, setup/agent guidance and versioned GHCR release workflow.
 
-No stable release or public image is claimed by this file.
+Publication is verified by the version-tag workflow and registry, not this changelog alone.

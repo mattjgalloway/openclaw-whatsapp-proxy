@@ -2,11 +2,11 @@
 
 One container: wacli receives messages, a small authenticated API queries wacli in read-only mode, and an optional worker forwards silent event references to OpenClaw. No database copies or custom SQL message reader.
 
-**Early-stage, unofficial integration.** Not affiliated with WhatsApp/Meta or an official OpenClaw project. Built on [wacli](https://github.com/openclaw/wacli), which uses an unofficial WhatsApp protocol. Account restrictions are possible. Included synthetic tests are not comprehensive account, security or recovery validation. Each deployment must verify live scoped reads, silent hook execution, phone read-state behaviour and exact multi-message batch correlation. No GHCR release is available until a maintainer publishes one. Source builds use the included Dockerfile (pinned wacli source and base images; Alpine packages are not fully locked).
+**Early-stage, unofficial integration.** Not affiliated with WhatsApp/Meta or an official OpenClaw project. Built on [wacli](https://github.com/openclaw/wacli), which uses an unofficial WhatsApp protocol. Account restrictions are possible. Included synthetic tests are not comprehensive account, security or recovery validation. Each deployment must verify live scoped reads, silent hook execution, phone read-state behaviour and exact multi-message batch correlation. Version0.1.0 is the initial release; subsequent versions are published by their successful tag workflows. Source builds use the included Dockerfile (pinned wacli source and base images; Alpine packages are not fully locked).
 
 ## Pull and synthetic test
 
-Docker Compose v2 is required. The default Compose file uses the literal versioned image `ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.1.0`; it does not build source. That tag is the planned first release, not a claim it is already published. Until it exists, use the source-build option below.
+Docker Compose v2 is required. The default Compose file uses the literal versioned image `ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.1.1`; it does not build source. Verify that the version-tag workflow has published this image before pulling it; for an unpublished checkout use the source-build option below.
 
 ```sh
 docker compose pull
@@ -18,7 +18,7 @@ The synthetic smoke test needs no WhatsApp account and verifies real CLI live-WA
 ### Building from source (development / before first release)
 
 ```sh
-docker build -t ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.1.0 .
+docker build -t ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.1.1 .
 docker compose run --rm --pull never reader smoke
 ```
 
