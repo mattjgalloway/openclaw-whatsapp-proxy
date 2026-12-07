@@ -93,3 +93,7 @@ The API token, local wacli webhook key and OpenClaw hook token serve different r
 - Agree retention/backups; no automatic pruning is supplied. Back up session/inbox together while stopped. Keep private credentials protected. Unlink the device in WhatsApp to revoke pairing.
 
 Leave a private handoff with paths/project identity, API URL and secret *names*, receiver route/agent, scopes, batching, checks actually observed, unresolved checks and next owner. Never record secret values or full message dumps. For updates preserve .env/data; consider archive migrations before rollback. To pause push, clear OPENCLAW_HOOK_URL and recreate; stopping the stack preserves data. Removing the directory does not revoke the linked device.
+
+## Ongoing management
+
+Keep permanent account connection/behaviour state under `memory/integrations/whatsapp/<account>/`, not in project plans or the public repo. See [management state and reusable skill](MANAGEMENT.md). Behaviour policies still require explicit execution wiring and verification; the reference receiver remains silent by default.

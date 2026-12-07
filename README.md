@@ -148,3 +148,7 @@ Compose leaves the logging driver/rotation to the Docker daemon configuration; t
 ## Licence and development
 
 MIT; see LICENSE. wacli's MIT notice is retained in licenses/wacli-MIT.txt and the image. See THIRD_PARTY_NOTICES.md. See [AGENTS.md](AGENTS.md) for repository development, [the agent installation runbook](docs/INSTALL.md) for Docker and OpenClaw setup, and [the receiving contract](docs/OPENCLAW.md) for hook details. Optional [receiver queueing/deduplication](integrations/openclaw/README.md) is supplied for separate Gateway-host installation. Content-based receiver filtering and an installable setup skill are not shipped.
+
+## Ongoing management
+
+Keep permanent account connection/behaviour state under `memory/integrations/whatsapp/<account>/`, not in project plans or the public repo. See [management state and reusable skill](docs/MANAGEMENT.md). Behaviour policies still require explicit execution wiring and verification; the reference receiver remains silent by default.

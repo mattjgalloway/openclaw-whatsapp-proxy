@@ -51,3 +51,7 @@ Run `python3 -m unittest discover -s tests -v`. When Docker is available, run `d
 - Preserve upstream notices. Update wacli deliberately in a dedicated commit following the dependency policy in docs/RELEASING.md, not floating HEAD/latest resolution.
 
 Deployment configuration belongs outside Git. No deployment/admin access is assumed. Preserve data and settings during updates; follow the installation runbook instead of improvising live changes.
+
+## Reusable management skill
+
+Maintain `skills/whatsapp-reader/SKILL.md` as generic reusable procedure. Permanent private account context belongs under the installing workspace's `memory/integrations/whatsapp/<account>/`; never copy operator state into this repository. See docs/MANAGEMENT.md. A saved behaviour policy is not active until the actual processor loads it and execution is verified.
