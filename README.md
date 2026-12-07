@@ -6,7 +6,7 @@ One container: wacli receives messages, a small authenticated API queries wacli 
 
 ## Pull and synthetic test
 
-Docker Compose v2 is required. The default Compose file uses the literal versioned image `ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.2.1`; it does not build source. Verify that the version-tag workflow has published this image before pulling it; for an unpublished checkout use the source-build option below.
+Docker Compose v2 is required. The default Compose file uses the literal versioned image `ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.3.0`; it does not build source. Verify that the version-tag workflow has published this image before pulling it; for an unpublished checkout use the source-build option below.
 
 ```sh
 docker compose pull
@@ -18,7 +18,7 @@ The synthetic smoke test needs no WhatsApp account and verifies real CLI live-WA
 ### Building from source (development / before first release)
 
 ```sh
-docker build -t ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.2.1 .
+docker build -t ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.3.0 .
 docker compose run --rm --pull never reader smoke
 ```
 
@@ -86,7 +86,7 @@ Compose is just an example: users can replace the bind with `reader-data:/data` 
 
 Do not point two running instances at the same DATA_DIR. Do not reuse a directory from an older prototype blindly: older `/session` and inbox volumes had a different layout; stop that stack and migrate deliberately, or use a fresh directory and link a new device.
 
-## Labelled chat policy (0.2.1+)
+## Labelled chat policy (0.3.0+)
 
 Use [chats.example.yaml](chats.example.yaml) as the template for a private `chats.yaml`. Comments and `name` labels make opaque JIDs manageable. See [the policy/migration guide](docs/CHAT_POLICY.md). Being listed grants search access; `push` defaults to false. `CHATS_FILE` defaults to `/config/chats.yaml`; the file is required. Policy changes require container recreation; there is no hot reload. There is no env-list configuration path.
 
@@ -94,10 +94,10 @@ Use [chats.example.yaml](chats.example.yaml) as the template for a private `chat
 
 All GET endpoints require the API token:
 
-- `/polls?chat=JID&limit=50` — list local polls (unreleased).
-- `/poll?chat=JID&id=MESSAGE_ID` — question, options, aggregates and latest per-voter selections (unreleased).
+- `/polls?chat=JID&limit=50` — list local polls (0.3.0+).
+- `/poll?chat=JID&id=MESSAGE_ID` — question, options, aggregates and latest per-voter selections (0.3.0+).
 - `/health`
-- `/chats` — configured chat labels, exact JIDs and push flags only (0.2.1+). No archive discovery; no query parameters. Labels are untrusted data.
+- `/chats` — configured chat labels, exact JIDs and push flags only (0.3.0+). No archive discovery; no query parameters. Labels are untrusted data.
 - `/messages?chat=JID&limit=50[&after=DATE&before=DATE]`
 - `/search?chat=JID&query=TEXT&limit=50`
 - `/message?chat=JID&id=MSG_ID`

@@ -44,7 +44,7 @@ Labels are available to the agent via authenticated `/chats`, not copied into tr
 
 Keep permanent account connection/behaviour state under `memory/integrations/whatsapp/<account>/`, not in project plans or the public repo. See [management state and reusable skill](../../docs/MANAGEMENT.md). Behaviour policies still require explicit execution wiring and verification; the reference receiver remains silent by default.
 
-## Discussion summaries and trusted local policy (unreleased)
+## Discussion summaries and trusted local policy (0.3.0+)
 
 Optional `quiet_seconds` (default0) and `max_wait_seconds` (default3600) hold pending references until a quiet gap or maximum wait, before any model call. The existing minute cron remains unchanged; delivery can be delayed by cron resolution. Unique references carry persisted receiver receipt times; duplicate/replayed refs do not extend the quiet window. Old pending refs get a migration-time baseline. Continuous backlog can require multiple bounded batches. These timers measure received references, not perfect semantic discussion boundaries.
 

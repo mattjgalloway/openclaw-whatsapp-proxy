@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0 — 2026-12-07
+
 - Cap Docker logs and rotate receiver logs internally; document remaining state/archive retention boundaries.
 - Strengthen untrusted-content instructions against administrative/configuration/file changes, with explicit hard-isolation limitations.
 

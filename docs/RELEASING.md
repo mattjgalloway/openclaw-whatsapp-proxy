@@ -5,16 +5,16 @@ No release/image publication is performed just by preparing these files. CI on m
 1. Review code, licence/notices, example configuration and security limitations. Ensure no private account data, local .env, tokens or host-specific config is tracked.
 2. Push reviewed source yourself and allow CI to pass. Check GitHub Actions/Packages permissions permit GITHUB_TOKEN package writes. Workflows use GitHub-hosted runners; never run untrusted PR code on a privileged self-hosted runner.
 3. Verify the documented operator checks, including restart/recovery, scope exclusion and phone read-state. Record what remains unverified; do not infer payload membership only from completion timing.
-4. Create/push a stable version tag pointing at the reviewed commit, e.g. `v0.2.1`. No GitHub release page is required. This is the publication action; it will push `ghcr.io/<owner>/<repo>:0.2.1` and update `:latest` to the same image if the workflow passes. No personal PAT is needed by the workflow.
+4. Create/push a stable version tag pointing at the reviewed commit, e.g. `v0.3.0`. No GitHub release page is required. This is the publication action; it will push `ghcr.io/<owner>/<repo>:0.3.0` and update `:latest` to the same image if the workflow passes. No personal PAT is needed by the workflow.
 5. Verify the workflow result and image digest; make the GHCR package public if anonymous pulls are intended (repository visibility alone is not a guarantee). Test pulling from the deployment host before switching it.
-6. Set the literal `image:` in compose.yaml to the verified published version (or observed digest for immutable deployment). The deployment example reference is `ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.2.1`. Run `docker compose config --quiet`, `docker compose pull` and `docker compose up -d`. Preserve the existing Compose project name, absolute DATA_DIR, .env and private data. Stop an older differently named stack first; never run two writers against one store. No re-pairing should be needed while the linked session remains valid.
+6. Set the literal `image:` in compose.yaml to the verified published version (or observed digest for immutable deployment). The deployment example reference is `ghcr.io/mattjgalloway/openclaw-whatsapp-proxy:0.3.0`. Run `docker compose config --quiet`, `docker compose pull` and `docker compose up -d`. Preserve the existing Compose project name, absolute DATA_DIR, .env and private data. Stop an older differently named stack first; never run two writers against one store. No re-pairing should be needed while the linked session remains valid.
 7. Validate readiness/scoped reads and push. Roll back using the previous known image/source only after considering schema compatibility and a stopped-stack backup; do not blindly downgrade a migrated archive.
 
 ## Preparing the next version
 
 Select a stable `X.Y.Z` appropriate to the change (patch for compatible fixes, minor for new features; describe compatibility changes explicitly, particularly while pre-1.0). Inspect existing local/remote tags before choosing an unused version; never infer publication from a local tag.
 
-Update CHANGELOG.md with a versioned entry and update the literal image version in compose.yaml and matching README/installation examples. Commit the release preparation logically, e.g. `chore: prepare v0.2.1 release`. This does not itself publish. Leave maintainer review/pushing to the maintainer unless explicitly delegated; see ../AGENTS.md for commit and handoff conventions.
+Update CHANGELOG.md with a versioned entry and update the literal image version in compose.yaml and matching README/installation examples. Commit the release preparation logically, e.g. `chore: prepare v0.3.0 release`. This does not itself publish. Leave maintainer review/pushing to the maintainer unless explicitly delegated; see ../AGENTS.md for commit and handoff conventions.
 
 ## Tagging a release
 
@@ -27,8 +27,8 @@ git push origin main
 Then create/push the chosen unused version tag on that reviewed commit (version example below; substitute the new version for later releases):
 
 ```sh
-git tag -a v0.2.1 -m "Release v0.2.1"
-git push origin v0.2.1
+git tag -a v0.3.0 -m "Release v0.3.0"
+git push origin v0.3.0
 ```
 
 Tags must use `vX.Y.Z` with numeric components. Matching prerelease/malformed tags fail validation before build/publication. Branch pushes, PRs and manual runs never log in or publish, even if a manual run selects a tag. A GitHub release page is optional and does not trigger another build. Do not move an already published version tag; use a new version for changes.
