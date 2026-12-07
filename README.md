@@ -99,7 +99,7 @@ The same container runs the forwarding worker; no extra Compose overlay/service.
 
 ## Dockhand / reusable distribution
 
-Dockhand can use the default Compose file without a source build context once its image tag is published and pullable. Choose an absolute DATA_DIR on the actual Docker host. Pairing requires a private interactive terminal. Before the first release, build from the source checkout as above. See [release instructions](docs/RELEASING.md).
+Dockhand can use the default Compose file without a source build context once its image tag is published and pullable. Choose an absolute DATA_DIR on the actual Docker host. Pairing requires a private interactive terminal. Before the first release, build from the source checkout as above. Stable publications also update `:latest` for convenience; this Compose example remains version-pinned for explicit upgrades. See [release instructions](docs/RELEASING.md).
 
 ## Boundaries and remaining checks
 
