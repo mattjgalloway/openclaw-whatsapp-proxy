@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow PUSH_INTERVAL_SECONDS from 1 to 86400 seconds while retaining the 60-second default.
+
 - Publish a moving `latest` image alias alongside tested stable version tags; deployment example remains version-pinned.
 
 - Single-container wacli sync and authenticated read-only HTTP API.

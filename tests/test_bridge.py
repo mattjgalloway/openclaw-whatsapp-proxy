@@ -11,7 +11,10 @@ class BridgeTests(unittest.TestCase):
     def test_interval_and_scope(self):
         self.assertEqual(settings({}), (60,set()))
         self.assertEqual(settings({'ALLOWED_CHATS':A+','+B,'PUSH_CHATS':A,'PUSH_INTERVAL_SECONDS':'60'}),(60,{A}))
-        for env in ({'PUSH_INTERVAL_SECONDS':'1'},{'PUSH_CHATS':A},{'ALLOWED_CHATS':A,'PUSH_CHATS':'*'}):
+        for value in ('1','10','86400'):
+            self.assertEqual(settings({'PUSH_INTERVAL_SECONDS':value}), (int(value),set()))
+        for env in ({'PUSH_INTERVAL_SECONDS':'0'},{'PUSH_INTERVAL_SECONDS':'-1'},
+                    {'PUSH_INTERVAL_SECONDS':'86401'},{'PUSH_INTERVAL_SECONDS':'invalid'},{'PUSH_CHATS':A},{'ALLOWED_CHATS':A,'PUSH_CHATS':'*'}):
             with self.assertRaises(ValueError):settings(env)
 
     def test_selected_batch_and_failed_delivery_keeps_cursor(self):
