@@ -94,6 +94,8 @@ Use [chats.example.yaml](chats.example.yaml) as the template for a private `chat
 
 All GET endpoints require the API token:
 
+- `/polls?chat=JID&limit=50` — list local polls (unreleased).
+- `/poll?chat=JID&id=MESSAGE_ID` — question, options, aggregates and latest per-voter selections (unreleased).
 - `/health`
 - `/chats` — configured chat labels, exact JIDs and push flags only (0.2.1+). No archive discovery; no query parameters. Labels are untrusted data.
 - `/messages?chat=JID&limit=50[&after=DATE&before=DATE]`
@@ -152,3 +154,5 @@ MIT; see LICENSE. wacli's MIT notice is retained in licenses/wacli-MIT.txt and t
 ## Ongoing management
 
 Keep permanent account connection/behaviour state under `memory/integrations/whatsapp/<account>/`, not in project plans or the public repo. See [management state and reusable skill](docs/MANAGEMENT.md). Behaviour policies still require explicit execution wiring and verification; the reference receiver remains silent by default.
+
+Poll reads use fixed read-only wacli commands and the same chat scope/authentication. There is no vote/send endpoint. Poll votes/history are best-effort local observations: missing votes do not prove a parent has not voted, and raw voter counts do not necessarily equal unique children. Count respondents with a current selection, not the sum of option totals or all stored voter rows (withdrawn votes may remain). Unknown/unresolved votes must be reported as uncertain.

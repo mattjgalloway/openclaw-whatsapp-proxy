@@ -23,6 +23,11 @@ with tempfile.TemporaryDirectory() as temp:
                    (chat,mid,1700000000,0,'synthetic invoice','synthetic invoice'))
         db.commit()
     insert('synthetic-1')
+    db.execute('INSERT INTO polls(chat_jid,msg_id,question,options_json,selectable_count,created_ts) VALUES(?,?,?,?,?,?)',
+               (chat,'synthetic-poll','Available?',json.dumps(['Yes','No']),1,1700000000))
+    db.execute('INSERT INTO poll_votes(chat_jid,poll_msg_id,voter_jid,vote_msg_id,selected_options_json,ts) VALUES(?,?,?,?,?,?)',
+               (chat,'synthetic-poll','15550000002@s.whatsapp.net','synthetic-vote',json.dumps(['No']),1700000001))
+    db.commit()
     assert (store/'wacli.db-wal').exists()
     assert not (store/'session.db').exists()
     def hashes():
@@ -39,6 +44,11 @@ with tempfile.TemporaryDirectory() as temp:
         assert result['success'] and 'synthetic-1' in json.dumps(result)
         assert run(['messages','show','--chat',chat,'--id','synthetic-1'])['success']
         assert run(['messages','changes','--checkpoint'])['success']
+        polls = run(['polls','list','--chat',chat,'--limit','5'])
+        assert polls['success'] and 'synthetic-poll' in json.dumps(polls)
+        poll = run(['poll','show','--to',chat,'--id','synthetic-poll'])
+        assert poll['success'] and len(poll['data']['voters']) == 1
+        assert poll['data']['voters'][0]['selected'] == ['No']
         assert hashes() == before
         # The already-open writer can update its open WAL. A new CLI process
         # must see that update without a database copy or session connection.

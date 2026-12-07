@@ -131,5 +131,21 @@ class TestService(unittest.TestCase):
         self.assertNotIn('shell',kwargs)
         self.assertEqual(kwargs['timeout'],20)
 
-if __name__ == '__main__':
-    unittest.main()
+
+    def test_poll_reads_use_fixed_readonly_commands_and_scope(self):
+        self.assertEqual(self.request('GET','/polls?chat='+CHAT,token='wrong')[0],401)
+        self.assertEqual(self.request('GET','/poll?chat='+OTHER+'&id=P1')[0],403)
+        self.assertFalse(self.calls)
+        code, body = self.request('GET','/polls?chat='+CHAT+'&limit=7')
+        self.assertEqual(code,200)
+        self.assertEqual(self.calls[-1],['polls','list','--chat',CHAT,'--limit','7'])
+        self.assertEqual(body['poll_vote_coverage'],'best_effort_local_archive')
+        code, body = self.request('GET','/poll?chat='+CHAT+'&id=P1')
+        self.assertEqual(code,200)
+        self.assertEqual(self.calls[-1],['poll','show','--to',CHAT,'--id=P1'])
+        self.assertTrue(body['untrusted_data'])
+        for path in ['/poll?chat='+CHAT+'&id=--vote', '/polls?chat='+CHAT+'&limit=0',
+                     '/polls?chat='+CHAT+'&limit=201', '/poll?chat='+CHAT+'&id=P1&option=yes',
+                     '/polls?chat='+CHAT+'&command=vote', '/poll?chat='+CHAT]:
+            self.assertEqual(self.request('GET',path)[0],400)
+        self.assertEqual(self.request('POST','/poll',body=b'{}')[0],404)

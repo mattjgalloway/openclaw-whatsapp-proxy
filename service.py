@@ -139,24 +139,28 @@ def make_handler(state, token, webhook_key):
                     if after < 0 or not 1 <= limit <= 200:
                         raise ValueError()
                     return self.reply(200, {'untrusted_data': True, 'events': state.events(after,limit)})
-                if url.path not in ('/messages', '/search', '/message'):
+                if url.path not in ('/messages', '/search', '/message', '/polls', '/poll'):
                     return self.reply(404, {'error': 'not found'})
-                permitted = {'chat', 'id'} if url.path == '/message' else {'chat', 'limit', 'query', 'after', 'before'}
+                permitted = ({'chat', 'id'} if url.path in ('/message', '/poll') else
+                             {'chat', 'limit'} if url.path == '/polls' else
+                             {'chat', 'limit', 'query', 'after', 'before'})
                 if set(q) - permitted:
                     raise ValueError()
                 chat = q.get('chat', '')
                 if not JID.fullmatch(chat) or chat not in state.allowed:
                     return self.reply(403, {'error': 'chat not allowed'})
-                if url.path == '/message':
+                if url.path in ('/message', '/poll'):
                     mid = q.get('id', '')
                     if not mid or len(mid) > 256 or mid.startswith('-'):
                         raise ValueError()
-                    args = ['messages', 'show', '--chat', chat, '--id=' + mid]
+                    args = (['poll', 'show', '--to', chat, '--id=' + mid] if url.path == '/poll'
+                            else ['messages', 'show', '--chat', chat, '--id=' + mid])
                 else:
                     limit = int(q.get('limit', '50'))
                     if not 1 <= limit <= 200:
                         raise ValueError()
-                    args = ['messages', 'search' if url.path == '/search' else 'list', '--chat', chat, '--limit', str(limit)]
+                    args = (['polls', 'list', '--chat', chat, '--limit', str(limit)] if url.path == '/polls' else
+                            ['messages', 'search' if url.path == '/search' else 'list', '--chat', chat, '--limit', str(limit)])
                     for key in ('after', 'before'):
                         if key in q:
                             if len(q[key]) > 40 or q[key].startswith('-'):
@@ -170,7 +174,10 @@ def make_handler(state, token, webhook_key):
                     elif 'query' in q:
                         raise ValueError()
                 data = state.runner(args)
-                return self.reply(200, {'untrusted_data': True, 'data': data})
+                body = {'untrusted_data': True, 'data': data}
+                if url.path in ('/poll', '/polls'):
+                    body['poll_vote_coverage'] = 'best_effort_local_archive'
+                return self.reply(200, body)
             except (ValueError, TypeError, KeyError):
                 self.reply(400, {'error': 'invalid request'})
             except Exception:
