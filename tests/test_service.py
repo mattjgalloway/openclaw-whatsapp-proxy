@@ -149,3 +149,45 @@ class TestService(unittest.TestCase):
                      '/polls?chat='+CHAT+'&command=vote', '/poll?chat='+CHAT]:
             self.assertEqual(self.request('GET',path)[0],400)
         self.assertEqual(self.request('POST','/poll',body=b'{}')[0],404)
+
+    def test_attachment_scope_params_and_binary_download(self):
+        from contextlib import contextmanager
+        import io
+        from service import AttachmentBusy
+        seen=[]
+        @contextmanager
+        def download(chat,mid):
+            seen.append((chat,mid))
+            yield io.BytesIO(b'%PDF-synthetic'),14,'application/pdf'
+        self.state.attachment_reader=download
+        for path,code in [('/attachment?chat='+CHAT+'&id=M1',401)]:
+            self.assertEqual(self.request('GET',path,token='wrong')[0],code)
+        self.assertEqual(self.request('GET','/attachment?chat='+OTHER+'&id=M1')[0],403)
+        for suffix in ['&id=--send','&id=../file','&id=M1&output=/data/api_token',
+                       '&id=M1&url=https://example.invalid','&id=M1&retry-on-phone=true',
+                       '&id=M1&id=M2','']:
+            self.assertEqual(self.request('GET','/attachment?chat='+CHAT+suffix)[0],400)
+        self.assertFalse(seen)
+        conn=http.client.HTTPConnection('127.0.0.1',self.server.server_port,timeout=5)
+        conn.request('GET','/attachment?chat='+CHAT+'&id=M1',headers={'Authorization':'Bearer '+TOKEN})
+        response=conn.getresponse()
+        self.assertEqual(response.status,200)
+        self.assertEqual(response.read(),b'%PDF-synthetic')
+        self.assertEqual(response.getheader('X-Content-Type-Options'),'nosniff')
+        self.assertEqual(response.getheader('Cache-Control'),'no-store')
+        self.assertEqual(response.getheader('Content-Disposition'),'attachment; filename="attachment.bin"')
+        conn.close()
+        self.assertEqual(seen,[(CHAT,'M1')])
+        def busy(*_):raise AttachmentBusy()
+        self.state.attachment_reader=busy
+        self.assertEqual(self.request('GET','/attachment?chat='+CHAT+'&id=M1')[0],429)
+
+        from service import AttachmentTooLarge
+        def oversize(*_):raise AttachmentTooLarge()
+        self.state.attachment_reader=oversize
+        self.assertEqual(self.request('GET','/attachment?chat='+CHAT+'&id=M1')[0],413)
+        def unavailable(*_):raise RuntimeError('private upstream details')
+        self.state.attachment_reader=unavailable
+        code, body=self.request('GET','/attachment?chat='+CHAT+'&id=M1')
+        self.assertEqual(code,503)
+        self.assertNotIn('private',json.dumps(body))

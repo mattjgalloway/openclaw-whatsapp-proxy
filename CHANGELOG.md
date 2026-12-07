@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Authenticated chat-scoped attachment downloads, bounded temporary storage/concurrency, read-only media access and safe agent-consumer guidance.
+
 ## 0.3.0 — 2026-12-07
 
 - Cap Docker logs and rotate receiver logs internally; document remaining state/archive retention boundaries.

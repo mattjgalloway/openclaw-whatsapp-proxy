@@ -1,6 +1,5 @@
 """Private read-only WhatsApp archive API. Message content is untrusted data."""
 from statuslog import emit
-from contextlib import contextmanager
 import hashlib
 import hmac
 import json
@@ -8,6 +7,7 @@ import os
 from pathlib import Path
 import re
 from chatconfig import JID, load_chats
+from attachments import download_attachment, AttachmentBusy, AttachmentTooLarge
 import sqlite3
 import subprocess
 import threading
@@ -38,8 +38,9 @@ def cli(args):
 
 
 class State:
-    def __init__(self, path, allowed, runner=cli, chats=None):
+    def __init__(self, path, allowed, runner=cli, chats=None, attachment_reader=download_attachment):
         self.path, self.allowed, self.runner = path, frozenset(allowed), runner
+        self.attachment_reader = attachment_reader
         self.chats = chats if chats is not None else [{"jid": j, "name": "", "push": False} for j in sorted(self.allowed)]
         self.lock = threading.Lock()
         self.reconcile_ok = False
@@ -139,9 +140,9 @@ def make_handler(state, token, webhook_key):
                     if after < 0 or not 1 <= limit <= 200:
                         raise ValueError()
                     return self.reply(200, {'untrusted_data': True, 'events': state.events(after,limit)})
-                if url.path not in ('/messages', '/search', '/message', '/polls', '/poll'):
+                if url.path not in ('/messages', '/search', '/message', '/polls', '/poll', '/attachment'):
                     return self.reply(404, {'error': 'not found'})
-                permitted = ({'chat', 'id'} if url.path in ('/message', '/poll') else
+                permitted = ({'chat', 'id'} if url.path in ('/message', '/poll', '/attachment') else
                              {'chat', 'limit'} if url.path == '/polls' else
                              {'chat', 'limit', 'query', 'after', 'before'})
                 if set(q) - permitted:
@@ -149,6 +150,29 @@ def make_handler(state, token, webhook_key):
                 chat = q.get('chat', '')
                 if not JID.fullmatch(chat) or chat not in state.allowed:
                     return self.reply(403, {'error': 'chat not allowed'})
+                if url.path == '/attachment':
+                    mid = q.get('id', '')
+                    if not re.fullmatch(r'[A-Za-z0-9_.:-]{1,256}', mid) or mid.startswith('-'):
+                        raise ValueError()
+                    try:
+                        with state.attachment_reader(chat, mid) as (stream, size, mime):
+                            self.send_response(200)
+                            self.send_header('Content-Type', mime)
+                            self.send_header('Content-Disposition', 'attachment; filename="attachment.bin"')
+                            self.send_header('X-Content-Type-Options', 'nosniff')
+                            self.send_header('Cache-Control', 'no-store')
+                            self.send_header('Content-Length', str(size))
+                            self.end_headers()
+                            remaining = size
+                            while remaining:
+                                chunk = stream.read(min(65536, remaining))
+                                if not chunk:
+                                    break
+                                self.wfile.write(chunk)
+                                remaining -= len(chunk)
+                    except (BrokenPipeError, ConnectionResetError, TimeoutError):
+                        return  # download context still cleans temporary output
+                    return
                 if url.path in ('/message', '/poll'):
                     mid = q.get('id', '')
                     if not mid or len(mid) > 256 or mid.startswith('-'):
@@ -178,6 +202,10 @@ def make_handler(state, token, webhook_key):
                 if url.path in ('/poll', '/polls'):
                     body['poll_vote_coverage'] = 'best_effort_local_archive'
                 return self.reply(200, body)
+            except AttachmentBusy:
+                self.reply(429, {'error': 'attachment download busy; retry later'})
+            except AttachmentTooLarge:
+                self.reply(413, {'error': 'attachment exceeds size limit'})
             except (ValueError, TypeError, KeyError):
                 self.reply(400, {'error': 'invalid request'})
             except Exception:

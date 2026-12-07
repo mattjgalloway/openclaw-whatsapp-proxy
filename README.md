@@ -96,6 +96,7 @@ All GET endpoints require the API token:
 
 - `/polls?chat=JID&limit=50` — list local polls (0.3.0+).
 - `/poll?chat=JID&id=MESSAGE_ID` — question, options, aggregates and latest per-voter selections (0.3.0+).
+- `/attachment?chat=JID&id=MESSAGE_ID` — download attachment bytes (0.4.0+); see [attachment limits](docs/ATTACHMENTS.md).
 - `/health`
 - `/chats` — configured chat labels, exact JIDs and push flags only (0.3.0+). No archive discovery; no query parameters. Labels are untrusted data.
 - `/messages?chat=JID&limit=50[&after=DATE&before=DATE]`

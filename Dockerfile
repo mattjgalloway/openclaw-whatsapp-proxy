@@ -10,7 +10,7 @@ COPY LICENSE /usr/share/licenses/openclaw-whatsapp-proxy/LICENSE
 COPY licenses/wacli-MIT.txt /usr/share/licenses/wacli/LICENSE
 COPY reader /usr/local/bin/reader
 RUN chmod 755 /usr/local/bin/reader
-COPY chatconfig.py statuslog.py app.py service.py sync.py bridge.py smoke.py check.py /app/
+COPY attachments.py chatconfig.py statuslog.py app.py service.py sync.py bridge.py smoke.py check.py /app/
 ENV HOME=/tmp WACLI_STORE_DIR=/data/session PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/reader"]
