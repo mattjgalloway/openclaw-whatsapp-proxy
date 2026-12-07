@@ -106,7 +106,8 @@ class Queue:
                 n INTEGER PRIMARY KEY, chat TEXT NOT NULL, mid TEXT NOT NULL,
                 batch TEXT, sent INTEGER NOT NULL DEFAULT 0, UNIQUE(chat,mid));
                 CREATE TABLE IF NOT EXISTS batches(id TEXT PRIMARY KEY, body TEXT NOT NULL, accepted INTEGER NOT NULL DEFAULT 0);
-                CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY,value INTEGER NOT NULL);''')
+                CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY,value INTEGER NOT NULL);
+                CREATE TABLE IF NOT EXISTS retired_refs(fingerprint TEXT PRIMARY KEY);''')
             db.execute('BEGIN IMMEDIATE')
             columns = {r[1] for r in db.execute('PRAGMA table_info(refs)')}
             if 'received' not in columns:
@@ -131,7 +132,9 @@ class Queue:
                 raise ValueError('queue capacity; sender must retry')
             before = db.total_changes
             db.executemany('INSERT OR IGNORE INTO refs(chat,mid,received) VALUES(?,?,?)',
-                           [(r['chat'],r['message_id'],int(time.time() if now is None else now)) for r in rows])
+                           [(r['chat'],r['message_id'],int(time.time() if now is None else now)) for r in rows
+                            if not db.execute('SELECT 1 FROM retired_refs WHERE fingerprint=?',
+                                (hashlib.sha256((r['chat']+'\0'+r['message_id']).encode()).hexdigest(),)).fetchone()])
             return db.total_changes - before
 
     def drain(self, cfg, send, now=None, scope_resolver=None):
