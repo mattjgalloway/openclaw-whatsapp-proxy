@@ -22,7 +22,7 @@ Runtime queue, cursors, delivery dedup and logs belong under the Gateway install
 
 The source is [`skills/whatsapp-reader/SKILL.md`](../skills/whatsapp-reader/SKILL.md). Install that directory into the target agent's configured skill directory (commonly `<workspace>/skills/whatsapp-reader/`). Verify it is discovered in that installation; do not assume skill directories or reload behaviour are identical across agents. The skill is generic and contains no account URLs, identifiers, policies or credentials.
 
-Create the private state directory/index for the chosen account, then connection and policy notes. The skill reads them; it is not a background service. **Installing it does not automatically make the receiver load policy files, add notification rules or schedule reads.** Implement and verify that execution wiring when the operator supplies behaviour rules. Until then the reference receiver remains silent. Mark pending rules explicitly rather than reporting them active.
+Create the private state directory/index for the chosen account, then connection and policy notes. The skill reads them; it is not a background service. **Installing it does not automatically make the receiver load policy files, add notification rules or schedule reads.** Implement and verify that execution wiring when the operator supplies behaviour rules. Until then the reference receiver remains silent. The receiver supports an optional absolute `policy_file` plus discussion quiet/max-wait settings; see the receiver runbook. Policy-driven dispatch is wired by configuring that path, not by skill installation alone. Mark pending rules explicitly rather than reporting them active.
 
 For each rule record:
 

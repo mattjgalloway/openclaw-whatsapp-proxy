@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Optional receiver discussion quiet/max-wait batching and trusted policy-file dispatch, with behaviour-bound chat selection.
+
 - Authenticated, chat-scoped read-only poll listing/results API; local vote coverage is explicitly best-effort.
 
 ## 0.2.1 — 2026-12-07

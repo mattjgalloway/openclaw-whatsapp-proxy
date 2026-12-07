@@ -97,3 +97,31 @@ class ReceiverTests(unittest.TestCase):
         self.q.ingest(self.rows)
         def forbidden(*_): raise AssertionError('no model dispatch expected')
         self.assertEqual(self.q.drain(self.cfg, forbidden, now=100, scope_resolver=lambda: set())['event'], 'empty')
+
+    def test_discussion_quiet_window_max_wait_and_replay(self):
+        self.cfg.update(quiet_seconds=900,max_wait_seconds=3600)
+        calls=[]
+        def send(bid,body): calls.append(body);return {'ok':True,'runId':'synthetic'}
+        self.q.ingest(self.rows,now=100)
+        self.assertEqual(self.q.drain(self.cfg,send,now=999)['event'],'discussion_pending')
+        # Replay does not extend quiet time.
+        self.q.ingest(self.rows,now=900)
+        self.assertEqual(self.q.drain(self.cfg,send,now=1000)['event'],'batch_admitted')
+        self.q.ingest([{'chat':CHAT,'message_id':'next'}],now=1100)
+        self.q.ingest([{'chat':CHAT,'message_id':'latest'}],now=4600)
+        self.assertEqual(self.q.drain(self.cfg,send,now=4700)['event'],'batch_admitted')
+        self.assertEqual(len(calls),2)
+
+    def test_processing_scope_and_trusted_policy_path(self):
+        policy=Path(self.temp.name)/'POLICIES.md';policy.write_text('Synthetic trusted policy')
+        self.cfg.update(policy_file=str(policy), processing_chats=[CHAT])
+        other='15550000002@s.whatsapp.net'
+        self.q.ingest(self.rows+[{'chat':other,'message_id':'private-other'}])
+        calls=[]
+        def send(bid,body):calls.append(body);return {'ok':True,'runId':'synthetic'}
+        self.q.drain(self.cfg,send,now=100,scope_resolver=lambda:{CHAT,other})
+        self.assertIn(str(policy),calls[0]['message'])
+        self.assertNotIn('private-other',calls[0]['message'])
+        self.assertFalse(calls[0]['deliver'])
+        self.cfg['policy_file']=str(policy.parent/'missing')
+        with self.assertRaises(ValueError):self.q.drain(self.cfg,send,now=200)
