@@ -41,7 +41,7 @@ docker compose run --rm reader chats
 docker compose run --rm reader chats --query "School" --limit 100
 ```
 
-For a running stack, use `docker compose exec reader reader chats --query "School"` instead. Add `--json` for machine-readable output or increase `--limit` (max1000). Copy the full JID from the chosen row, including its suffix; duplicate names need manual disambiguation. Discovery never changes the allowlists and remains a local operator command, not an unrestricted HTTP endpoint. Keep names/IDs private.
+For a running stack, use `docker compose exec reader reader chats --query "School"` instead. Older images (including0.1.0) lack these wrapper flags; see [the setup runbook](docs/INSTALL.md#find-the-jids-before-setting-scope) for the underlying read-only wacli command. Add `--json` for machine-readable output or increase `--limit` (max1000). Copy the full JID from the chosen row, including its suffix; duplicate names need manual disambiguation. Discovery never changes the allowlists and remains a local operator command, not an unrestricted HTTP endpoint. Keep names/IDs private.
 
 Copy `.env.example` to `.env`. Set `ALLOWED_CHATS` to approved exact comma-separated JIDs (empty exposes none). Set `BIND_IP` to your Docker host's actual LAN address if your agent needs access; the default `127.0.0.1` is host-local only. Choose `PORT`, e.g. 8787. Example placeholder JID:
 

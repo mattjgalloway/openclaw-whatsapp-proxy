@@ -25,7 +25,31 @@ docker compose run --rm reader pair
 docker compose run --rm reader chats
 ```
 
-Pair privately; never send QR/phone codes into a group. Wait for pairing/bootstrap to exit. Ask the operator to select exact JIDs from local output; do not paste the entire chat list into conversation. Set ALLOWED_CHATS, then:
+Pair privately; never send QR/phone codes into a group. Wait for pairing/bootstrap to exit.
+
+### Find the JIDs before setting scope
+
+Use a private operator terminal. Search by the chat's display name or a known JID fragment, not by guessing a phone number:
+
+```sh
+# Before the service is running:
+docker compose run --rm reader chats --query "School" --limit 100
+# For an already-running service:
+docker compose exec reader reader chats --query "School" --limit 100
+```
+
+The readable table shows chat type, name and full JID. No query lists recent chats (default50; increase --limit up to1000). Duplicate names require the operator to choose the intended chat; never automatically grant scope to the first match. `--json` is available for local machine-readable use. If the chat is absent, confirm it has synced, try a broader name/ID fragment or increase the limit; supplied WhatsApp history is best-effort.
+
+Older images such as0.1.0 have a JSON-only `reader chats` wrapper without these search flags. In their running container terminal (including Dockhand's terminal), use the underlying fixed read-only CLI instead:
+
+```sh
+wacli --store /data/session --read-only --full chats list --query "School" --limit 100
+```
+
+Copy the **entire JID including its suffix**, e.g. `15550000001@s.whatsapp.net` (synthetic example), not just its numeric part. Select only operator-approved chats. Put exact comma-separated IDs into ALLOWED_CHATS; put only the subset needing automatic processing into PUSH_CHATS. Empty push scope means no wakeups. If using the optional receiver queue, update its private allowed_chats configuration to admit the selected push scope too. Chat discovery itself never updates scope or sends messages, and no unrestricted HTTP chat-list endpoint is provided. Do not paste the full list/names/IDs into public/group chat or commit them.
+
+After setting ALLOWED_CHATS, start/verify:
+
 
 ```sh
 docker compose up -d
